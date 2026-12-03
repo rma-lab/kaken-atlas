@@ -18,10 +18,12 @@ module.exports = async ({ browser, url, lib }) => {
       alt: link && link.getAttribute('href'), altText: link && link.textContent,
       hreflang: Array.from(document.querySelectorAll('link[rel=alternate][hreflang]')).map((l) => l.getAttribute('hreflang')).join(','),
       card: !!(document.getElementById('ka-card') && document.getElementById('ka-card').style.display !== 'none'),
+      kaken: (document.querySelector('#ka-card a[data-open]') || {}).href,
       n: M.n, colors: colorOf.length,
     };
   });
   out.push({ name: 'en 2D 読み込み（点・色・カード）', ok: st.n === 206078 && st.colors === st.n && st.card && p._errors.length === 0, info: `n=${st.n} errors=${p._errors.length}` });
+  out.push({ name: 'en カードの KAKEN リンクは英語ページ', ok: st.kaken === `https://kaken.nii.ac.jp/en/grant/KAKENHI-PROJECT-${AWARD}/`, info: st.kaken });
   out.push({ name: 'en lang=en・題・副題', ok: st.lang === 'en' && st.mlang === 'en' && /Map 2D/.test(st.title) && /FY2019–2025/.test(st.sub), info: `${st.title} / ${st.sub}` });
   out.push({ name: 'en ヘッダー・操作・読み込み表示に日本語なし', ok: !JP.test(st.bar) && !JP.test(st.help) && !JP.test(st.load), info: (st.bar + st.help + st.load).match(JP) ? 'JP found' : '' });
   out.push({ name: 'en 種目・大区分ラベルに日本語なし', ok: !JP.test(st.cats) && !JP.test(st.labels) && /Unclassified/.test(st.dai), info: st.cats.slice(0, 60) });

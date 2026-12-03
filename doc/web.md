@@ -232,6 +232,7 @@ UI 変更は **ヘッドレス Chrome（puppeteer-core）で回帰確認**して
 - 英語の入口の見出しは日本語「科研費 学術地図」のまま（上に KAKEN-ATLAS、下に英語の説明があるため）。日本語フォントの無い環境で
   豆腐にならないよう、`scripts/make_title_svg.py` でヒラギノ角ゴシック W6 の輪郭を SVG にして埋め込む（8 KB。aria-label と隠しテキストで
   文字列は残す）。
+- 課題のリンク先: 英語版は KAKEN の英語ページ `https://kaken.nii.ac.jp/en/grant/…`（公式の英語題名が見られる）。日本語版は `/ja/`。
 - 検索エンジン: 各ページに `hreflang`（ja・en・x-default=ja）、`lang` 属性、`og:locale`。`sitemap.xml` と `llms.txt` に英語版の URL。
   OGP 画像は共通。
 - 検証: `tests/web/tests/13_english.js`（英語の 3 ビューの読み込み、UI に日本語が残っていない、地名が英語、言語リンクと記憶、

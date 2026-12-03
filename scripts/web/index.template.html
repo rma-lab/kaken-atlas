@@ -621,7 +621,7 @@ function gidOf(p) {
   return gidOffset[p.curveNumber] + p.pointNumber;
 }
 
-function kakenUrl(row) { return 'https://kaken.nii.ac.jp/ja/grant/' + kakenId(row) + '/'; }
+function kakenUrl(row) { return 'https://kaken.nii.ac.jp/' + (M.lang === 'en' ? 'en' : 'ja') + '/grant/' + kakenId(row) + '/'; }  // 英語版は KAKEN の英語ページへ（2026-12-03）
 
 function pointColor(gid, tr) { return (colorOf && gid !== null && gid !== undefined) ? colorOf[gid] : tr.color; }
 
