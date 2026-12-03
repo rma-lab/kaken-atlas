@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja">
+<html lang="__LANG__">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -13,18 +13,19 @@
 <meta property="og:image" content="https://rma-lab.github.io/kaken-atlas/ogp.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:locale" content="ja_JP">
+<meta property="og:locale" content="__OG_LOCALE__">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://rma-lab.github.io/kaken-atlas/__OG_PATH__/">
+__ALT_LINKS__
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebPage","name":"__TITLE__ — KAKEN-ATLAS",
- "url":"https://rma-lab.github.io/kaken-atlas/__OG_PATH__/","description":"__OG_DESC__","inLanguage":"ja",
+ "url":"https://rma-lab.github.io/kaken-atlas/__OG_PATH__/","description":"__OG_DESC__","inLanguage":"__LANG__",
  "isPartOf":{"@id":"https://rma-lab.github.io/kaken-atlas/#website"},
  "about":{"@id":"https://rma-lab.github.io/kaken-atlas/#dataset"}}
 </script>
-<link rel="icon" type="image/png" href="../favicon.png">
-<link rel="manifest" href="../manifest.webmanifest">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="icon" type="image/png" href="__ROOT__favicon.png">
+<link rel="manifest" href="__ROOT__manifest.webmanifest">
+<link rel="apple-touch-icon" href="__ROOT__apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <script src="__PLOTLY_CDN__" charset="utf-8"></script>
@@ -34,7 +35,7 @@
 // Service Worker: 取得した詳細データ・座標・Plotly を端末に保存し、再訪時は通信なしで開く（オフライン可）。
 // scope は ../（/kaken-atlas/）。sw.js はビルド時にデータ版を埋め込んで生成される
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', function () { navigator.serviceWorker.register('../sw.js').catch(function () {}); });
+  window.addEventListener('load', function () { navigator.serviceWorker.register('__ROOT__sw.js').catch(function () {}); });
 }
 </script>
 <style>
@@ -115,7 +116,7 @@ function pad3(s) { return String(s).padStart(3, '0'); }
 function ensureShard(s) {
   if (det[s]) return Promise.resolve(det[s]);
   if (detPending[s]) return detPending[s];
-  detPending[s] = fetch('../shards/' + pad3(s) + '.json?v=' + M.shardVer)
+  detPending[s] = fetch('__ROOT__shards/' + pad3(s) + '.json?v=' + M.shardVer)
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function (rows) {
       det[s] = rows; detPending[s] = null; detLoaded++;
@@ -156,7 +157,7 @@ var bar1 = document.getElementById('ka-bar1');
 var loadMsg = document.getElementById('ka-load-msg');
 async function loadPoints(retry) {
   // 内容ハッシュ付き URL（古い Service Worker のキャッシュに当たらない）。長さが合わなければ 1 回だけ再取得
-  var r = await fetch('points.bin?v=' + M.pointsVer + (retry ? '&r=' + Date.now() : ''), retry ? { cache: 'reload' } : undefined);
+  var r = await fetch('__POINTS__?v=' + M.pointsVer + (retry ? '&r=' + Date.now() : ''), retry ? { cache: 'reload' } : undefined);
   if (!r.ok) throw new Error('points.bin: ' + r.status);
   var reader = r.body.getReader();
   var chunks = [], recv = 0;
@@ -426,11 +427,16 @@ function initHeader() {
       ? '<div style="padding:6px 16px;color:' + MUTED + ';white-space:nowrap">' + v[1] + '<span style="font-size:11px">（表示中）</span></div>'
       : '<a href="' + v[0] + '" style="display:block;padding:6px 16px;color:' + INK + ';text-decoration:none;white-space:nowrap">' + v[1] + '</a>';
     return item + (i === 0 ? '<div style="border-top:1px solid ' + LINE + ';margin:4px 0"></div>' : '');
-  }).join('');
+  }).join('') +
+    // 言語切替 JP / EN: 現在の言語を太字、相手側がリンク（同じビューへ。?award= などは引き継ぐ）。控えめに（ユーザ 2026-12-03）
+    '<div style="border-top:1px solid ' + LINE + ';margin:4px 0"></div>' +
+    '<div style="padding:6px 16px;color:' + MUTED + ';white-space:nowrap;letter-spacing:.08em">' +
+    (M.lang === 'en' ? '<a id="ka-lang">JP</a> / <b style="color:' + INK + ';font-weight:500">EN</b>'
+                     : '<b style="color:' + INK + ';font-weight:500">JP</b> / <a id="ka-lang">EN</a>') + '</div>';
   bar.innerHTML =
     '<div id="ka-home-wrap" style="position:relative;align-self:stretch;display:flex;align-items:center">' +
     '  <span id="ka-home-btn" style="display:flex;align-items:center;gap:8px;cursor:default;white-space:nowrap">' +
-    '    <img src="../icon-192.png" width="24" height="24" alt="メニュー" style="display:block;border-radius:6px">' +
+    '    <img src="__ROOT__icon-192.png" width="24" height="24" alt="メニュー" style="display:block;border-radius:6px">' +
     '    <span id="ka-title"><b style="font-size:14.5px">' + M.title + '</b>' +
     '     <span class="ka-sub" style="color:' + MUTED + ';font-size:12px">' + M.sub + '</span>' +
     '     <span style="color:' + SUB + ';font-size:11px"> ▾</span></span>' +
@@ -468,6 +474,13 @@ function initHeader() {
     '   padding:8px 14px;white-space:nowrap;' + PANEL + '"></div>' +
     '</div>';
   document.body.insertBefore(bar, document.body.firstChild);
+  // 選んだ言語を端末に記憶（入口ページが次回この言語へ案内する。地図への直リンクは移さない）
+  var langA = document.getElementById('ka-lang');
+  langA.href = M.alt + location.search;
+  langA.style.cssText = 'color:' + MUTED + ';text-decoration:none';
+  langA.addEventListener('click', function () {
+    try { localStorage.setItem('ka-lang', M.lang === 'en' ? 'ja' : 'en'); } catch (_) {}
+  });
   if (allLoaded) finishPrefetch();  // 先読みがヘッダー生成より先に終わった場合の取りこぼし
   // メニュー開閉。マウス=ホバー（斜め移動で一瞬外に出ても閉じない350ms猶予）、
   // タッチ=ボタンタップでトグル・外側タップで閉じる
@@ -1518,7 +1531,7 @@ function summarizeGids(gids) {
     '<a href="#" id="ka-selclear" style="color:' + MUTED + ';padding:2px 10px;border:1px solid ' + LINE + ';border-radius:12px;' +
     'text-decoration:none;font-size:11.5px">閉じる ×</a></div>';
   html += '<span style="color:' + SUB + '">大区分:</span> ' + topEntries(dais, 5).map(function (g) {
-    return esc(g) + ' ' + fmt(dais[g]);
+    return esc((M.daiNames && M.daiNames[g]) || g) + ' ' + fmt(dais[g]);
   }).join(' / ') + '<br>';
   html += '<span style="color:' + SUB + '">種目:</span> ' + topEntries(cts, 4).map(function (c) {
     return esc(c) + ' ' + fmt(cts[c]);
@@ -2319,7 +2332,7 @@ function initPlacenames() {
   var help = document.getElementById('ka-help-body');
   if (help) {
     var row = document.createElement('div');
-    row.style.cssText = 'padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid ' + LINE;
+    row.style.cssText = 'padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid ' + LINE + ';white-space:normal;max-width:600px';  // 長い説明は折り返す（英語版で幅超過）
     row.innerHTML = '<label style="cursor:pointer"><input type="checkbox" id="ka-pn-toggle"' + (pnOn ? ' checked' : '') +
       ' style="vertical-align:-2px"> 地名を表示（' + (isGlobe ? '研究が密集している場所ごとに、周辺の課題の研究概要を AI が読んで付けた名前です。近づくと細かい地名に切り替わります'
         : '研究が密集している場所ごとに、周辺の課題の研究概要を AI が読んで付けた名前です。拡大すると細かい地名に切り替わります') +

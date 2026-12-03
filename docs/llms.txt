@@ -38,3 +38,4 @@
 - https://rma-lab.github.io/kaken-atlas/map2d/ : 2D 地図
 - https://rma-lab.github.io/kaken-atlas/map3d/ : 3D 地図
 - https://rma-lab.github.io/kaken-atlas/globe/ : 球面地図
+- https://rma-lab.github.io/kaken-atlas/en/ : English version (same data; interface, place names and grant categories in English, project titles and keywords in Japanese). Maps: en/map2d/, en/map3d/, en/globe/

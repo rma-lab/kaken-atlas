@@ -1,0 +1,2404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KAKENHI Research Map 2D — KAKEN-ATLAS</title>
+<meta name="description" content="206,078 KAKENHI grant projects (FY2019–2025) laid out by the semantic similarity of their abstracts. 2D map with search, filters and lasso summaries.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="KAKEN-ATLAS">
+<meta property="og:title" content="KAKENHI Research Map 2D — KAKEN-ATLAS">
+<meta property="og:description" content="206,078 KAKENHI grant projects (FY2019–2025) laid out by the semantic similarity of their abstracts. 2D map with search, filters and lasso summaries.">
+<meta property="og:url" content="https://rma-lab.github.io/kaken-atlas/en/map2d/">
+<meta property="og:image" content="https://rma-lab.github.io/kaken-atlas/ogp.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://rma-lab.github.io/kaken-atlas/en/map2d/">
+<link rel="alternate" hreflang="ja" href="https://rma-lab.github.io/kaken-atlas/map2d/">
+<link rel="alternate" hreflang="en" href="https://rma-lab.github.io/kaken-atlas/en/map2d/">
+<link rel="alternate" hreflang="x-default" href="https://rma-lab.github.io/kaken-atlas/map2d/">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebPage","name":"KAKENHI Research Map 2D — KAKEN-ATLAS",
+ "url":"https://rma-lab.github.io/kaken-atlas/en/map2d/","description":"206,078 KAKENHI grant projects (FY2019–2025) laid out by the semantic similarity of their abstracts. 2D map with search, filters and lasso summaries.","inLanguage":"en",
+ "isPartOf":{"@id":"https://rma-lab.github.io/kaken-atlas/#website"},
+ "about":{"@id":"https://rma-lab.github.io/kaken-atlas/#dataset"}}
+</script>
+<link rel="icon" type="image/png" href="../../favicon.png">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<script data-goatcounter="https://rma-lab.goatcounter.com/count"
+        async src="//gc.zgo.at/count.js"></script>
+<script>
+// Service Worker: 取得した詳細データ・座標・Plotly を端末に保存し、再訪時は通信なしで開く（オフライン可）。
+// scope は ../（/kaken-atlas/）。sw.js はビルド時にデータ版を埋め込んで生成される
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', function () { navigator.serviceWorker.register('../../sw.js').catch(function () {}); });
+}
+</script>
+<style>
+  body { margin:0; background:#fcfcfb; }
+  #plot { margin-top:48px; height:calc(100vh - 48px); touch-action:none; }
+  #ka-q::-webkit-search-cancel-button { -webkit-appearance:none; appearance:none; display:none; }
+  /* 地名ボタン（既定オフのため気づかれにくい）: 他のツールバーのアイコンより一回り大きく、点灯時は青（ユーザ 2026-09-18） */
+  .modebar-btn[data-title="Place names (toggle)"] svg { width:1.45em !important; height:1.45em !important; }
+  .modebar-btn[data-title="Place names (toggle)"].active svg path { fill:#1c5cab !important; }
+  /* iOS Safari は 16px 未満の入力欄にフォーカスすると画面を自動拡大する（その後の操作にも残る）→ タッチ端末では 16px */
+  @media (pointer: coarse) { #ka-q { font-size:16px !important; } }
+  @media (max-width:640px) {
+    #ka-bar { gap:8px !important; padding:0 10px !important; }
+    #ka-title { display:none !important; }  /* タイトルはタブ・入口ページにある */
+    #ka-q-wrap { flex:1 1 auto !important; min-width:72px !important; }  /* 検索欄が先に縮み、ボタンは常に収まる */
+    #ka-bar > div { flex-shrink:0; }
+    #ka-bar > #ka-q-wrap { flex-shrink:1; }
+    #ka-filter-btn, #ka-help-btn, #ka-dai-btn { white-space:nowrap; font-size:12px; }
+    #ka-help-wrap, #ka-color-wrap { display:none !important; }  /* 「操作」「色の見方」はサイトメニュー（羅針盤）の中へ */
+    #ka-help-body, #ka-color-body { left:0 !important; right:auto !important; white-space:normal !important; width:calc(100vw - 20px); box-sizing:border-box; }
+    .ka-sub { display:none !important; }
+    #ka-results { width:86vw !important; }
+  }
+  #ka-loading { position:fixed; inset:0; z-index:2000; background:#fcfcfb;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:14px; font:14px -apple-system,sans-serif; color:#0b0b0b; }
+  #ka-bar1-wrap { width:min(420px,80vw); height:8px; background:#e1e0d9;
+    border-radius:4px; overflow:hidden; }
+  #ka-bar1 { height:100%; width:0%; background:#1c5cab; transition:width .15s; }
+  #ka-phase2 { position:fixed; bottom:14px; right:14px; z-index:999;
+    background:#fcfcfb; border:1px solid #e1e0d9; border-radius:8px;
+    box-shadow:0 3px 12px rgba(0,0,0,.1); padding:8px 14px;
+    font:12px -apple-system,sans-serif; color:#52514e; display:none; }
+  #ka-bar2-wrap { width:180px; height:5px; background:#e1e0d9; border-radius:3px;
+    overflow:hidden; margin-top:5px; }
+  #ka-bar2 { height:100%; width:0%; background:#1c5cab; transition:width .3s; }
+</style>
+</head>
+<body>
+<noscript><p style="margin:16px;font:14px/1.7 -apple-system,sans-serif">KAKENHI Research Map 2D (KAKEN-ATLAS): 206,078 KAKENHI grant projects (FY2019–2025) laid out by the semantic similarity of their abstracts. 2D map with search, filters and lasso summaries. This map needs JavaScript.
+See the <a href="../">home page</a> for an overview and the <a href="https://github.com/rma-lab/kaken-atlas/blob/master/doc/method.md">technical notes</a> for the method.
+Source: data from KAKEN, the Grants-in-Aid for Scientific Research database (National Institute of Informatics), edited and processed by KAKEN-ATLAS.</p></noscript>
+<div id="ka-loading">
+  <div><b style="font-size:16px">KAKENHI Research Map 2D</b></div>
+  <div id="ka-load-msg">Loading map points…</div>
+  <div id="ka-bar1-wrap"><div id="ka-bar1"></div></div>
+</div>
+<div id="ka-phase2">
+  <span id="ka-p2-msg">Loading details…</span>
+  <div id="ka-bar2-wrap"><div id="ka-bar2"></div></div>
+</div>
+<div id="plot"></div>
+<script>
+'use strict';
+var M = {"n":206078,"is3d":false,"globe":false,"shardSize":2048,"nShards":101,"pointsBytes":2266858,"pointsVer":"9d431d3c62","shardVer":"702cb07ec0","quant":[{"lo":-4.646450042724609,"hi":11.23876953125},{"lo":-0.21083801984786987,"hi":14.366290092468262}],"ktypes":["ORGANIZER","PLANNED","PROJECT","PUBLICLY","WRAPUP"],"cats":["Joint International Research (International Leading Research)","Joint International Research (Fostering, A)","Joint International Research (Fostering, B)","Joint International Research (Fostering)","Joint International Research (Home-Returning Researchers)","Joint International Research (Collaborative Research Abroad)","Scientific Research (A)","Scientific Research (B)","Scientific Research (C)","Scientific Research (S)","Encouragement of Scientists","Transformative Research Areas (A)","Transformative Research Areas (B)","Transformative Research Areas (Platforms)","Challenging Research (Exploratory)","Challenging Research (Pioneering)","Scientific Research on Innovative Areas","Specially Promoted Research","Special Purposes","JSPS Fellows","Research Activity Start-up","Early-Career Scientists","Young Scientists (B)"],"traces":[{"k":"a","dai":"区分なし","label":"Unclassified","color":"#cfcec7","n":19564,"rank":13,"vis":true},{"k":"a","dai":"複数","label":"Multiple areas","color":"#b9b8b0","n":4531,"rank":12,"vis":true},{"k":"a","dai":"A","label":"A〈Humanities and Social Sciences〉","color":"rgb(180,65,147)","n":42894,"rank":1,"vis":true},{"k":"a","dai":"B","label":"B〈Mathematical and Physical Sciences〉","color":"rgb(106,105,186)","n":12130,"rank":2,"vis":true},{"k":"a","dai":"C","label":"C〈Engineering〉","color":"rgb(134,97,171)","n":14249,"rank":3,"vis":true},{"k":"a","dai":"D","label":"D〈Applied Physics and Materials Engineering〉","color":"rgb(66,123,161)","n":7996,"rank":4,"vis":true},{"k":"a","dai":"E","label":"E〈Chemistry〉","color":"rgb(61,130,123)","n":7514,"rank":5,"vis":true},{"k":"a","dai":"F","label":"F〈Agricultural Sciences〉","color":"rgb(169,93,59)","n":11497,"rank":6,"vis":true},{"k":"a","dai":"G","label":"G〈Biological Sciences〉","color":"rgb(178,87,36)","n":8445,"rank":7,"vis":true},{"k":"a","dai":"H","label":"H〈Pharmaceutical Sciences and Basic Medicine〉","color":"rgb(184,82,21)","n":8793,"rank":8,"vis":true},{"k":"a","dai":"I","label":"I〈Clinical Medicine and Dentistry〉","color":"rgb(193,68,65)","n":57561,"rank":9,"vis":true},{"k":"a","dai":"J","label":"J〈Informatics〉","color":"rgb(157,83,160)","n":7573,"rank":10,"vis":true},{"k":"a","dai":"K","label":"K〈Environmental Science〉","color":"rgb(152,97,122)","n":3331,"rank":11,"vis":true},{"k":"d","dai":"区分なし","label":"Unclassified","color":"#cfcec7","cat":"Research Activity Start-up","off":0,"n":10094,"vis":true},{"k":"d","dai":"区分なし","label":"Unclassified","color":"#cfcec7","cat":"Transformative Research Areas (A)","off":10094,"n":3169,"vis":true},{"k":"d","dai":"区分なし","label":"Unclassified","color":"#cfcec7","cat":"Scientific Research on Innovative Areas","off":13263,"n":2679,"vis":true},{"k":"d","dai":"区分なし","label":"Unclassified","color":"#cfcec7","cat":"Encouragement of Scientists","off":15942,"n":2599,"vis":true},{"k":"d","dai":"区分なし","label":"Unclassified","color":"#cfcec7","cat":"Transformative Research Areas (B)","off":18541,"n":539,"vis":true},{"k":"d","dai":"区分なし","label":"Unclassified","color":"#cfcec7","cat":"Joint International Research (Fostering, A)","off":19080,"n":120,"vis":true},{"k":"d","dai":"区分なし","label":"Unclassified","color":"#cfcec7","cat":"Specially Promoted Research","off":19200,"n":73,"vis":true},{"k":"d","dai":"区分なし","label":"Unclassified","color":"#cfcec7","cat":"Challenging Research (Exploratory)","off":19273,"n":65,"vis":true},{"k":"d","dai":"区分なし","label":"Unclassified","color":"#cfcec7","cat":"Joint International Research (Home-Returning Researchers)","off":19338,"n":57,"vis":true},{"k":"d","dai":"区分なし","label":"Unclassified","color":"#cfcec7","cat":"Joint International Research (International Leading Research)","off":19395,"n":37,"vis":true},{"k":"d","dai":"区分なし","label":"Unclassified","color":"#cfcec7","cat":"Scientific Research (C)","off":19432,"n":36,"vis":true},{"k":"d","dai":"区分なし","label":"Unclassified","color":"#cfcec7","cat":"Scientific Research (B)","off":19468,"n":22,"vis":true},{"k":"d","dai":"区分なし","label":"Unclassified","color":"#cfcec7","cat":"Challenging Research (Pioneering)","off":19490,"n":20,"vis":true},{"k":"d","dai":"区分なし","label":"Unclassified","color":"#cfcec7","cat":"Young Scientists (B)","off":19510,"n":16,"vis":true},{"k":"d","dai":"区分なし","label":"Unclassified","color":"#cfcec7","cat":"Joint International Research (Fostering)","off":19526,"n":12,"vis":true},{"k":"d","dai":"区分なし","label":"Unclassified","color":"#cfcec7","cat":"Special Purposes","off":19538,"n":10,"vis":true},{"k":"d","dai":"区分なし","label":"Unclassified","color":"#cfcec7","cat":"JSPS Fellows","off":19548,"n":10,"vis":true},{"k":"d","dai":"区分なし","label":"Unclassified","color":"#cfcec7","cat":"Transformative Research Areas (Platforms)","off":19558,"n":6,"vis":true},{"k":"d","dai":"複数","label":"Multiple areas","color":"#b9b8b0","cat":"Scientific Research (C)","off":19564,"n":1897,"vis":true},{"k":"d","dai":"複数","label":"Multiple areas","color":"#b9b8b0","cat":"Early-Career Scientists","off":21461,"n":877,"vis":true},{"k":"d","dai":"複数","label":"Multiple areas","color":"#b9b8b0","cat":"Scientific Research (B)","off":22338,"n":757,"vis":true},{"k":"d","dai":"複数","label":"Multiple areas","color":"#b9b8b0","cat":"JSPS Fellows","off":23095,"n":441,"vis":true},{"k":"d","dai":"複数","label":"Multiple areas","color":"#b9b8b0","cat":"Challenging Research (Exploratory)","off":23536,"n":353,"vis":true},{"k":"d","dai":"複数","label":"Multiple areas","color":"#b9b8b0","cat":"Scientific Research (A)","off":23889,"n":115,"vis":true},{"k":"d","dai":"複数","label":"Multiple areas","color":"#b9b8b0","cat":"Challenging Research (Pioneering)","off":24004,"n":48,"vis":true},{"k":"d","dai":"複数","label":"Multiple areas","color":"#b9b8b0","cat":"Joint International Research (Fostering, B)","off":24052,"n":22,"vis":true},{"k":"d","dai":"複数","label":"Multiple areas","color":"#b9b8b0","cat":"Joint International Research (Collaborative Research Abroad)","off":24074,"n":11,"vis":true},{"k":"d","dai":"複数","label":"Multiple areas","color":"#b9b8b0","cat":"Joint International Research (Fostering, A)","off":24085,"n":8,"vis":true},{"k":"d","dai":"複数","label":"Multiple areas","color":"#b9b8b0","cat":"Joint International Research (Fostering)","off":24093,"n":2,"vis":true},{"k":"d","dai":"A","label":"A〈Humanities and Social Sciences〉","color":"rgb(180,65,147)","cat":"Scientific Research (C)","off":24095,"n":24092,"vis":true},{"k":"d","dai":"A","label":"A〈Humanities and Social Sciences〉","color":"rgb(180,65,147)","cat":"Early-Career Scientists","off":48187,"n":8423,"vis":true},{"k":"d","dai":"A","label":"A〈Humanities and Social Sciences〉","color":"rgb(180,65,147)","cat":"Scientific Research (B)","off":56610,"n":4084,"vis":true},{"k":"d","dai":"A","label":"A〈Humanities and Social Sciences〉","color":"rgb(180,65,147)","cat":"JSPS Fellows","off":60694,"n":3582,"vis":true},{"k":"d","dai":"A","label":"A〈Humanities and Social Sciences〉","color":"rgb(180,65,147)","cat":"Challenging Research (Exploratory)","off":64276,"n":1381,"vis":true},{"k":"d","dai":"A","label":"A〈Humanities and Social Sciences〉","color":"rgb(180,65,147)","cat":"Scientific Research (A)","off":65657,"n":663,"vis":true},{"k":"d","dai":"A","label":"A〈Humanities and Social Sciences〉","color":"rgb(180,65,147)","cat":"Joint International Research (Fostering, B)","off":66320,"n":195,"vis":true},{"k":"d","dai":"A","label":"A〈Humanities and Social Sciences〉","color":"rgb(180,65,147)","cat":"Challenging Research (Pioneering)","off":66515,"n":147,"vis":true},{"k":"d","dai":"A","label":"A〈Humanities and Social Sciences〉","color":"rgb(180,65,147)","cat":"Joint International Research (Fostering, A)","off":66662,"n":131,"vis":true},{"k":"d","dai":"A","label":"A〈Humanities and Social Sciences〉","color":"rgb(180,65,147)","cat":"Joint International Research (Collaborative Research Abroad)","off":66793,"n":105,"vis":true},{"k":"d","dai":"A","label":"A〈Humanities and Social Sciences〉","color":"rgb(180,65,147)","cat":"Joint International Research (Fostering)","off":66898,"n":54,"vis":true},{"k":"d","dai":"A","label":"A〈Humanities and Social Sciences〉","color":"rgb(180,65,147)","cat":"Scientific Research (S)","off":66952,"n":37,"vis":true},{"k":"d","dai":"B","label":"B〈Mathematical and Physical Sciences〉","color":"rgb(106,105,186)","cat":"Scientific Research (C)","off":66989,"n":4339,"vis":true},{"k":"d","dai":"B","label":"B〈Mathematical and Physical Sciences〉","color":"rgb(106,105,186)","cat":"JSPS Fellows","off":71328,"n":2466,"vis":true},{"k":"d","dai":"B","label":"B〈Mathematical and Physical Sciences〉","color":"rgb(106,105,186)","cat":"Early-Career Scientists","off":73794,"n":2076,"vis":true},{"k":"d","dai":"B","label":"B〈Mathematical and Physical Sciences〉","color":"rgb(106,105,186)","cat":"Scientific Research (B)","off":75870,"n":1762,"vis":true},{"k":"d","dai":"B","label":"B〈Mathematical and Physical Sciences〉","color":"rgb(106,105,186)","cat":"Scientific Research (A)","off":77632,"n":601,"vis":true},{"k":"d","dai":"B","label":"B〈Mathematical and Physical Sciences〉","color":"rgb(106,105,186)","cat":"Challenging Research (Exploratory)","off":78233,"n":507,"vis":true},{"k":"d","dai":"B","label":"B〈Mathematical and Physical Sciences〉","color":"rgb(106,105,186)","cat":"Scientific Research (S)","off":78740,"n":99,"vis":true},{"k":"d","dai":"B","label":"B〈Mathematical and Physical Sciences〉","color":"rgb(106,105,186)","cat":"Challenging Research (Pioneering)","off":78839,"n":95,"vis":true},{"k":"d","dai":"B","label":"B〈Mathematical and Physical Sciences〉","color":"rgb(106,105,186)","cat":"Joint International Research (Fostering, B)","off":78934,"n":91,"vis":true},{"k":"d","dai":"B","label":"B〈Mathematical and Physical Sciences〉","color":"rgb(106,105,186)","cat":"Joint International Research (Collaborative Research Abroad)","off":79025,"n":41,"vis":true},{"k":"d","dai":"B","label":"B〈Mathematical and Physical Sciences〉","color":"rgb(106,105,186)","cat":"Joint International Research (Fostering, A)","off":79066,"n":34,"vis":true},{"k":"d","dai":"B","label":"B〈Mathematical and Physical Sciences〉","color":"rgb(106,105,186)","cat":"Joint International Research (Fostering)","off":79100,"n":19,"vis":true},{"k":"d","dai":"C","label":"C〈Engineering〉","color":"rgb(134,97,171)","cat":"Scientific Research (C)","off":79119,"n":5911,"vis":true},{"k":"d","dai":"C","label":"C〈Engineering〉","color":"rgb(134,97,171)","cat":"Scientific Research (B)","off":85030,"n":2738,"vis":true},{"k":"d","dai":"C","label":"C〈Engineering〉","color":"rgb(134,97,171)","cat":"Early-Career Scientists","off":87768,"n":2441,"vis":true},{"k":"d","dai":"C","label":"C〈Engineering〉","color":"rgb(134,97,171)","cat":"JSPS Fellows","off":90209,"n":1522,"vis":true},{"k":"d","dai":"C","label":"C〈Engineering〉","color":"rgb(134,97,171)","cat":"Challenging Research (Exploratory)","off":91731,"n":781,"vis":true},{"k":"d","dai":"C","label":"C〈Engineering〉","color":"rgb(134,97,171)","cat":"Scientific Research (A)","off":92512,"n":506,"vis":true},{"k":"d","dai":"C","label":"C〈Engineering〉","color":"rgb(134,97,171)","cat":"Challenging Research (Pioneering)","off":93018,"n":106,"vis":true},{"k":"d","dai":"C","label":"C〈Engineering〉","color":"rgb(134,97,171)","cat":"Joint International Research (Fostering, B)","off":93124,"n":89,"vis":true},{"k":"d","dai":"C","label":"C〈Engineering〉","color":"rgb(134,97,171)","cat":"Scientific Research (S)","off":93213,"n":57,"vis":true},{"k":"d","dai":"C","label":"C〈Engineering〉","color":"rgb(134,97,171)","cat":"Joint International Research (Fostering, A)","off":93270,"n":45,"vis":true},{"k":"d","dai":"C","label":"C〈Engineering〉","color":"rgb(134,97,171)","cat":"Joint International Research (Collaborative Research Abroad)","off":93315,"n":38,"vis":true},{"k":"d","dai":"C","label":"C〈Engineering〉","color":"rgb(134,97,171)","cat":"Joint International Research (Fostering)","off":93353,"n":15,"vis":true},{"k":"d","dai":"D","label":"D〈Applied Physics and Materials Engineering〉","color":"rgb(66,123,161)","cat":"Scientific Research (C)","off":93368,"n":2346,"vis":true},{"k":"d","dai":"D","label":"D〈Applied Physics and Materials Engineering〉","color":"rgb(66,123,161)","cat":"Scientific Research (B)","off":95714,"n":1834,"vis":true},{"k":"d","dai":"D","label":"D〈Applied Physics and Materials Engineering〉","color":"rgb(66,123,161)","cat":"Early-Career Scientists","off":97548,"n":1283,"vis":true},{"k":"d","dai":"D","label":"D〈Applied Physics and Materials Engineering〉","color":"rgb(66,123,161)","cat":"JSPS Fellows","off":98831,"n":1079,"vis":true},{"k":"d","dai":"D","label":"D〈Applied Physics and Materials Engineering〉","color":"rgb(66,123,161)","cat":"Challenging Research (Exploratory)","off":99910,"n":735,"vis":true},{"k":"d","dai":"D","label":"D〈Applied Physics and Materials Engineering〉","color":"rgb(66,123,161)","cat":"Scientific Research (A)","off":100645,"n":428,"vis":true},{"k":"d","dai":"D","label":"D〈Applied Physics and Materials Engineering〉","color":"rgb(66,123,161)","cat":"Challenging Research (Pioneering)","off":101073,"n":118,"vis":true},{"k":"d","dai":"D","label":"D〈Applied Physics and Materials Engineering〉","color":"rgb(66,123,161)","cat":"Scientific Research (S)","off":101191,"n":86,"vis":true},{"k":"d","dai":"D","label":"D〈Applied Physics and Materials Engineering〉","color":"rgb(66,123,161)","cat":"Joint International Research (Fostering, B)","off":101277,"n":39,"vis":true},{"k":"d","dai":"D","label":"D〈Applied Physics and Materials Engineering〉","color":"rgb(66,123,161)","cat":"Joint International Research (Collaborative Research Abroad)","off":101316,"n":21,"vis":true},{"k":"d","dai":"D","label":"D〈Applied Physics and Materials Engineering〉","color":"rgb(66,123,161)","cat":"Joint International Research (Fostering, A)","off":101337,"n":15,"vis":true},{"k":"d","dai":"D","label":"D〈Applied Physics and Materials Engineering〉","color":"rgb(66,123,161)","cat":"Joint International Research (Fostering)","off":101352,"n":12,"vis":true},{"k":"d","dai":"E","label":"E〈Chemistry〉","color":"rgb(61,130,123)","cat":"Scientific Research (C)","off":101364,"n":2363,"vis":true},{"k":"d","dai":"E","label":"E〈Chemistry〉","color":"rgb(61,130,123)","cat":"Scientific Research (B)","off":103727,"n":1426,"vis":true},{"k":"d","dai":"E","label":"E〈Chemistry〉","color":"rgb(61,130,123)","cat":"JSPS Fellows","off":105153,"n":1367,"vis":true},{"k":"d","dai":"E","label":"E〈Chemistry〉","color":"rgb(61,130,123)","cat":"Early-Career Scientists","off":106520,"n":1222,"vis":true},{"k":"d","dai":"E","label":"E〈Chemistry〉","color":"rgb(61,130,123)","cat":"Challenging Research (Exploratory)","off":107742,"n":694,"vis":true},{"k":"d","dai":"E","label":"E〈Chemistry〉","color":"rgb(61,130,123)","cat":"Scientific Research (A)","off":108436,"n":253,"vis":true},{"k":"d","dai":"E","label":"E〈Chemistry〉","color":"rgb(61,130,123)","cat":"Challenging Research (Pioneering)","off":108689,"n":80,"vis":true},{"k":"d","dai":"E","label":"E〈Chemistry〉","color":"rgb(61,130,123)","cat":"Scientific Research (S)","off":108769,"n":49,"vis":true},{"k":"d","dai":"E","label":"E〈Chemistry〉","color":"rgb(61,130,123)","cat":"Joint International Research (Fostering, B)","off":108818,"n":33,"vis":true},{"k":"d","dai":"E","label":"E〈Chemistry〉","color":"rgb(61,130,123)","cat":"Joint International Research (Collaborative Research Abroad)","off":108851,"n":17,"vis":true},{"k":"d","dai":"E","label":"E〈Chemistry〉","color":"rgb(61,130,123)","cat":"Joint International Research (Fostering, A)","off":108868,"n":7,"vis":true},{"k":"d","dai":"E","label":"E〈Chemistry〉","color":"rgb(61,130,123)","cat":"Joint International Research (Fostering)","off":108875,"n":3,"vis":true},{"k":"d","dai":"F","label":"F〈Agricultural Sciences〉","color":"rgb(169,93,59)","cat":"Scientific Research (C)","off":108878,"n":4788,"vis":true},{"k":"d","dai":"F","label":"F〈Agricultural Sciences〉","color":"rgb(169,93,59)","cat":"Scientific Research (B)","off":113666,"n":2121,"vis":true},{"k":"d","dai":"F","label":"F〈Agricultural Sciences〉","color":"rgb(169,93,59)","cat":"Early-Career Scientists","off":115787,"n":1812,"vis":true},{"k":"d","dai":"F","label":"F〈Agricultural Sciences〉","color":"rgb(169,93,59)","cat":"JSPS Fellows","off":117599,"n":1370,"vis":true},{"k":"d","dai":"F","label":"F〈Agricultural Sciences〉","color":"rgb(169,93,59)","cat":"Challenging Research (Exploratory)","off":118969,"n":819,"vis":true},{"k":"d","dai":"F","label":"F〈Agricultural Sciences〉","color":"rgb(169,93,59)","cat":"Scientific Research (A)","off":119788,"n":286,"vis":true},{"k":"d","dai":"F","label":"F〈Agricultural Sciences〉","color":"rgb(169,93,59)","cat":"Joint International Research (Fostering, B)","off":120074,"n":104,"vis":true},{"k":"d","dai":"F","label":"F〈Agricultural Sciences〉","color":"rgb(169,93,59)","cat":"Challenging Research (Pioneering)","off":120178,"n":86,"vis":true},{"k":"d","dai":"F","label":"F〈Agricultural Sciences〉","color":"rgb(169,93,59)","cat":"Joint International Research (Collaborative Research Abroad)","off":120264,"n":39,"vis":true},{"k":"d","dai":"F","label":"F〈Agricultural Sciences〉","color":"rgb(169,93,59)","cat":"Joint International Research (Fostering, A)","off":120303,"n":32,"vis":true},{"k":"d","dai":"F","label":"F〈Agricultural Sciences〉","color":"rgb(169,93,59)","cat":"Scientific Research (S)","off":120335,"n":32,"vis":true},{"k":"d","dai":"F","label":"F〈Agricultural Sciences〉","color":"rgb(169,93,59)","cat":"Joint International Research (Fostering)","off":120367,"n":8,"vis":true},{"k":"d","dai":"G","label":"G〈Biological Sciences〉","color":"rgb(178,87,36)","cat":"Scientific Research (C)","off":120375,"n":2934,"vis":true},{"k":"d","dai":"G","label":"G〈Biological Sciences〉","color":"rgb(178,87,36)","cat":"JSPS Fellows","off":123309,"n":1613,"vis":true},{"k":"d","dai":"G","label":"G〈Biological Sciences〉","color":"rgb(178,87,36)","cat":"Early-Career Scientists","off":124922,"n":1476,"vis":true},{"k":"d","dai":"G","label":"G〈Biological Sciences〉","color":"rgb(178,87,36)","cat":"Scientific Research (B)","off":126398,"n":1331,"vis":true},{"k":"d","dai":"G","label":"G〈Biological Sciences〉","color":"rgb(178,87,36)","cat":"Challenging Research (Exploratory)","off":127729,"n":655,"vis":true},{"k":"d","dai":"G","label":"G〈Biological Sciences〉","color":"rgb(178,87,36)","cat":"Scientific Research (A)","off":128384,"n":227,"vis":true},{"k":"d","dai":"G","label":"G〈Biological Sciences〉","color":"rgb(178,87,36)","cat":"Challenging Research (Pioneering)","off":128611,"n":80,"vis":true},{"k":"d","dai":"G","label":"G〈Biological Sciences〉","color":"rgb(178,87,36)","cat":"Joint International Research (Fostering, B)","off":128691,"n":51,"vis":true},{"k":"d","dai":"G","label":"G〈Biological Sciences〉","color":"rgb(178,87,36)","cat":"Scientific Research (S)","off":128742,"n":41,"vis":true},{"k":"d","dai":"G","label":"G〈Biological Sciences〉","color":"rgb(178,87,36)","cat":"Joint International Research (Fostering, A)","off":128783,"n":19,"vis":true},{"k":"d","dai":"G","label":"G〈Biological Sciences〉","color":"rgb(178,87,36)","cat":"Joint International Research (Collaborative Research Abroad)","off":128802,"n":14,"vis":true},{"k":"d","dai":"G","label":"G〈Biological Sciences〉","color":"rgb(178,87,36)","cat":"Joint International Research (Fostering)","off":128816,"n":4,"vis":true},{"k":"d","dai":"H","label":"H〈Pharmaceutical Sciences and Basic Medicine〉","color":"rgb(184,82,21)","cat":"Scientific Research (C)","off":128820,"n":4282,"vis":true},{"k":"d","dai":"H","label":"H〈Pharmaceutical Sciences and Basic Medicine〉","color":"rgb(184,82,21)","cat":"Early-Career Scientists","off":133102,"n":1961,"vis":true},{"k":"d","dai":"H","label":"H〈Pharmaceutical Sciences and Basic Medicine〉","color":"rgb(184,82,21)","cat":"Scientific Research (B)","off":135063,"n":1045,"vis":true},{"k":"d","dai":"H","label":"H〈Pharmaceutical Sciences and Basic Medicine〉","color":"rgb(184,82,21)","cat":"JSPS Fellows","off":136108,"n":758,"vis":true},{"k":"d","dai":"H","label":"H〈Pharmaceutical Sciences and Basic Medicine〉","color":"rgb(184,82,21)","cat":"Challenging Research (Exploratory)","off":136866,"n":474,"vis":true},{"k":"d","dai":"H","label":"H〈Pharmaceutical Sciences and Basic Medicine〉","color":"rgb(184,82,21)","cat":"Scientific Research (A)","off":137340,"n":103,"vis":true},{"k":"d","dai":"H","label":"H〈Pharmaceutical Sciences and Basic Medicine〉","color":"rgb(184,82,21)","cat":"Challenging Research (Pioneering)","off":137443,"n":51,"vis":true},{"k":"d","dai":"H","label":"H〈Pharmaceutical Sciences and Basic Medicine〉","color":"rgb(184,82,21)","cat":"Joint International Research (Fostering, B)","off":137494,"n":42,"vis":true},{"k":"d","dai":"H","label":"H〈Pharmaceutical Sciences and Basic Medicine〉","color":"rgb(184,82,21)","cat":"Joint International Research (Fostering, A)","off":137536,"n":26,"vis":true},{"k":"d","dai":"H","label":"H〈Pharmaceutical Sciences and Basic Medicine〉","color":"rgb(184,82,21)","cat":"Scientific Research (S)","off":137562,"n":20,"vis":true},{"k":"d","dai":"H","label":"H〈Pharmaceutical Sciences and Basic Medicine〉","color":"rgb(184,82,21)","cat":"Joint International Research (Collaborative Research Abroad)","off":137582,"n":17,"vis":true},{"k":"d","dai":"H","label":"H〈Pharmaceutical Sciences and Basic Medicine〉","color":"rgb(184,82,21)","cat":"Joint International Research (Fostering)","off":137599,"n":14,"vis":true},{"k":"d","dai":"I","label":"I〈Clinical Medicine and Dentistry〉","color":"rgb(193,68,65)","cat":"Scientific Research (C)","off":137613,"n":31073,"vis":true},{"k":"d","dai":"I","label":"I〈Clinical Medicine and Dentistry〉","color":"rgb(193,68,65)","cat":"Early-Career Scientists","off":168686,"n":18010,"vis":true},{"k":"d","dai":"I","label":"I〈Clinical Medicine and Dentistry〉","color":"rgb(193,68,65)","cat":"Scientific Research (B)","off":186696,"n":4251,"vis":true},{"k":"d","dai":"I","label":"I〈Clinical Medicine and Dentistry〉","color":"rgb(193,68,65)","cat":"Challenging Research (Exploratory)","off":190947,"n":1869,"vis":true},{"k":"d","dai":"I","label":"I〈Clinical Medicine and Dentistry〉","color":"rgb(193,68,65)","cat":"JSPS Fellows","off":192816,"n":1361,"vis":true},{"k":"d","dai":"I","label":"I〈Clinical Medicine and Dentistry〉","color":"rgb(193,68,65)","cat":"Scientific Research (A)","off":194177,"n":392,"vis":true},{"k":"d","dai":"I","label":"I〈Clinical Medicine and Dentistry〉","color":"rgb(193,68,65)","cat":"Challenging Research (Pioneering)","off":194569,"n":191,"vis":true},{"k":"d","dai":"I","label":"I〈Clinical Medicine and Dentistry〉","color":"rgb(193,68,65)","cat":"Joint International Research (Fostering, B)","off":194760,"n":169,"vis":true},{"k":"d","dai":"I","label":"I〈Clinical Medicine and Dentistry〉","color":"rgb(193,68,65)","cat":"Joint International Research (Fostering, A)","off":194929,"n":85,"vis":true},{"k":"d","dai":"I","label":"I〈Clinical Medicine and Dentistry〉","color":"rgb(193,68,65)","cat":"Joint International Research (Collaborative Research Abroad)","off":195014,"n":71,"vis":true},{"k":"d","dai":"I","label":"I〈Clinical Medicine and Dentistry〉","color":"rgb(193,68,65)","cat":"Scientific Research (S)","off":195085,"n":46,"vis":true},{"k":"d","dai":"I","label":"I〈Clinical Medicine and Dentistry〉","color":"rgb(193,68,65)","cat":"Joint International Research (Fostering)","off":195131,"n":43,"vis":true},{"k":"d","dai":"J","label":"J〈Informatics〉","color":"rgb(157,83,160)","cat":"Scientific Research (C)","off":195174,"n":3139,"vis":true},{"k":"d","dai":"J","label":"J〈Informatics〉","color":"rgb(157,83,160)","cat":"Early-Career Scientists","off":198313,"n":1350,"vis":true},{"k":"d","dai":"J","label":"J〈Informatics〉","color":"rgb(157,83,160)","cat":"Scientific Research (B)","off":199663,"n":1181,"vis":true},{"k":"d","dai":"J","label":"J〈Informatics〉","color":"rgb(157,83,160)","cat":"JSPS Fellows","off":200844,"n":952,"vis":true},{"k":"d","dai":"J","label":"J〈Informatics〉","color":"rgb(157,83,160)","cat":"Challenging Research (Exploratory)","off":201796,"n":441,"vis":true},{"k":"d","dai":"J","label":"J〈Informatics〉","color":"rgb(157,83,160)","cat":"Scientific Research (A)","off":202237,"n":340,"vis":true},{"k":"d","dai":"J","label":"J〈Informatics〉","color":"rgb(157,83,160)","cat":"Challenging Research (Pioneering)","off":202577,"n":68,"vis":true},{"k":"d","dai":"J","label":"J〈Informatics〉","color":"rgb(157,83,160)","cat":"Scientific Research (S)","off":202645,"n":36,"vis":true},{"k":"d","dai":"J","label":"J〈Informatics〉","color":"rgb(157,83,160)","cat":"Joint International Research (Fostering, B)","off":202681,"n":27,"vis":true},{"k":"d","dai":"J","label":"J〈Informatics〉","color":"rgb(157,83,160)","cat":"Joint International Research (Collaborative Research Abroad)","off":202708,"n":17,"vis":true},{"k":"d","dai":"J","label":"J〈Informatics〉","color":"rgb(157,83,160)","cat":"Joint International Research (Fostering, A)","off":202725,"n":15,"vis":true},{"k":"d","dai":"J","label":"J〈Informatics〉","color":"rgb(157,83,160)","cat":"Joint International Research (Fostering)","off":202740,"n":7,"vis":true},{"k":"d","dai":"K","label":"K〈Environmental Science〉","color":"rgb(152,97,122)","cat":"Scientific Research (C)","off":202747,"n":1202,"vis":true},{"k":"d","dai":"K","label":"K〈Environmental Science〉","color":"rgb(152,97,122)","cat":"Scientific Research (B)","off":203949,"n":715,"vis":true},{"k":"d","dai":"K","label":"K〈Environmental Science〉","color":"rgb(152,97,122)","cat":"Early-Career Scientists","off":204664,"n":484,"vis":true},{"k":"d","dai":"K","label":"K〈Environmental Science〉","color":"rgb(152,97,122)","cat":"JSPS Fellows","off":205148,"n":316,"vis":true},{"k":"d","dai":"K","label":"K〈Environmental Science〉","color":"rgb(152,97,122)","cat":"Challenging Research (Exploratory)","off":205464,"n":264,"vis":true},{"k":"d","dai":"K","label":"K〈Environmental Science〉","color":"rgb(152,97,122)","cat":"Scientific Research (A)","off":205728,"n":192,"vis":true},{"k":"d","dai":"K","label":"K〈Environmental Science〉","color":"rgb(152,97,122)","cat":"Joint International Research (Fostering, B)","off":205920,"n":51,"vis":true},{"k":"d","dai":"K","label":"K〈Environmental Science〉","color":"rgb(152,97,122)","cat":"Challenging Research (Pioneering)","off":205971,"n":46,"vis":true},{"k":"d","dai":"K","label":"K〈Environmental Science〉","color":"rgb(152,97,122)","cat":"Joint International Research (Collaborative Research Abroad)","off":206017,"n":23,"vis":true},{"k":"d","dai":"K","label":"K〈Environmental Science〉","color":"rgb(152,97,122)","cat":"Scientific Research (S)","off":206040,"n":19,"vis":true},{"k":"d","dai":"K","label":"K〈Environmental Science〉","color":"rgb(152,97,122)","cat":"Joint International Research (Fostering, A)","off":206059,"n":14,"vis":true},{"k":"d","dai":"K","label":"K〈Environmental Science〉","color":"rgb(152,97,122)","cat":"Joint International Research (Fostering)","off":206073,"n":5,"vis":true}],"catOrder":["Specially Promoted Research","Scientific Research (S)","Scientific Research (A)","Scientific Research (B)","Scientific Research (C)","Challenging Research (Pioneering)","Challenging Research (Exploratory)","Early-Career Scientists","Young Scientists (B)","Research Activity Start-up","JSPS Fellows","Scientific Research on Innovative Areas","Transformative Research Areas (A)","Transformative Research Areas (B)","Transformative Research Areas (Platforms)","Joint International Research (International Leading Research)","Joint International Research (Fostering)","Joint International Research (Fostering, A)","Joint International Research (Fostering, B)","Joint International Research (Collaborative Research Abroad)","Joint International Research (Home-Returning Researchers)","Encouragement of Scientists","Special Purposes"],"shardFirst":["15KK0171","19H02164","19H04230","19J11904","19K00683","19K02735","19K04797","19K06867","19K08924","19K10987","19K13040","19K15105","19K17184","19K19274","19K22146","19K24205","20H01356","20H03620","20H05944","20J40085","20K02014","20K04066","20K06119","20K08182","20K10241","20K12298","20K14354","20K16438","20K18519","20K20703","20K22757","21H01636","21H04531","21J14577","21K01792","21K03847","21K05909","21K07966","21K10022","21K12080","21K14140","21K16225","21K18349","21K20443","22H04295","22K00848","22K02897","22K04955","22K07019","22K09083","22K11142","22K13196","22K15262","22K17350","22K19430","22KF0118","22KJ1842","23H00527","23K00736","23K02787","23K04845","23K06907","23K08967","23K11024","23K13097","23K15193","23K17299","23K19391","23K21451","23K23510","23K25571","23K27625","23KJ0943","24H00514","24K00565","24K02617","24K04667","24K06719","24K08783","24K10853","24K12911","24K14970","24K17041","24K19136","24K21233","24K23289","24KJ1150","25H00739","25K00904","25K02955","25K05008","25K07064","25K09123","25K11181","25K13243","25K15300","25K17374","25K19468","25K21565","25K23631","25KJ0969"],"sphereR":null,"textColor":true,"colorLegend":{"sectors":[{"hue":15.0,"rgb":[186,73,88],"n":28215,"words":["運動療法","神経回路","海馬","カルシウムイメージング"]},{"hue":45.0,"rgb":[183,83,28],"n":51454,"words":["腫瘍微小環境","腫瘍免疫","間葉系幹細胞","オルガノイド"]},{"hue":75.0,"rgb":[156,105,0],"n":9286,"words":["シロイヌナズナ","ゼニゴケ","葉緑体","植物免疫"]},{"hue":105.0,"rgb":[127,119,0],"n":2185,"words":["生合成","放線菌","二次代謝産物","天然物化学"]},{"hue":135.0,"rgb":[76,134,33],"n":1043,"words":["全合成","リグニン","天然物","酵素"]},{"hue":165.0,"rgb":[0,138,99],"n":1853,"words":["不斉合成","有機分子触媒","遷移金属触媒","不斉反応"]},{"hue":195.0,"rgb":[0,134,134],"n":3855,"words":["電極触媒","酸素発生反応","人工光合成","二酸化炭素還元"]},{"hue":225.0,"rgb":[0,129,163],"n":6753,"words":["ペロブスカイト","熱電材料","分子線エピタキシー","遷移金属ダイカルコゲナイド"]},{"hue":255.0,"rgb":[48,117,199],"n":8694,"words":["マグノン","超伝導","強相関電子系","量子光学"]},{"hue":285.0,"rgb":[110,101,197],"n":10953,"words":["可積分系","ブラックホール","超弦理論","重力波"]},{"hue":315.0,"rgb":[148,86,174],"n":18130,"words":["スロー地震","液状化","データ同化","地震"]},{"hue":345.0,"rgb":[173,76,136],"n":63657,"words":["ジェンダー","移民","教師教育","教員養成"]}]},"title":"KAKENHI Research Map 2D","sub":"FY2019–2025 · 206,078 projects","placenames":{"levels":[{"sigma":0.3,"places":[{"x":-2.996,"y":10.444,"n":16015,"w":["Cancer Biology","and Therapeutics"]},{"x":10.195,"y":6.985,"n":13710,"w":["Culture, Texts, and","Border Crossing"]},{"x":0.539,"y":10.946,"n":9194,"w":["Bone and Oral","Tissue Regeneration"]},{"x":8.771,"y":9.573,"n":9811,"w":["Education and","Learning Research"]},{"x":7.478,"y":6.114,"n":4928,"w":["Economics, Business","and Global Markets"]},{"x":7.61,"y":6.642,"n":7931,"w":["Communities and","Public Policy"]},{"x":0.539,"y":6.352,"n":7199,"w":["Plant Science and","Crop Production"]},{"x":-0.965,"y":3.236,"n":10260,"w":["Materials Chemistry","for Energy Conversion"]},{"x":-0.569,"y":2.233,"n":5024,"w":["Semiconductor Nanophotonic","and Electronic Devices"]},{"x":-0.622,"y":1.547,"n":3934,"w":["Quantum Materials","Physics"]},{"x":6.502,"y":10.074,"n":11060,"w":["Nursing Practice and","Psychosocial Care"]},{"x":-0.938,"y":10.734,"n":6818,"w":["Immunity and","Inflammatory Disease"]},{"x":0.539,"y":2.972,"n":6458,"w":["Mechanical, Materials","and Energy Engineering"]},{"x":7.188,"y":9.097,"n":6355,"w":["Child Development","and Support Needs"]},{"x":-1.255,"y":7.117,"n":5551,"w":["Molecular Measurement and","Biophysical Chemistry"]},{"x":1.858,"y":9.705,"n":10694,"w":["Brain Function and","Neural Disease"]},{"x":10.67,"y":5.824,"n":4074,"w":["East Asian History,","Art and Religion"]},{"x":-1.017,"y":8.094,"n":9572,"w":["Molecular Biology and","Microbial Infection"]},{"x":5.341,"y":1.969,"n":3244,"w":["Foundations of","Pure Mathematics"]},{"x":3.837,"y":10.893,"n":5921,"w":["Movement Function and","Rehabilitation Medicine"]},{"x":-0.411,"y":12.054,"n":1889,"w":["Liver Disease and","Regenerative Medicine"]},{"x":1.832,"y":12.767,"n":3857,"w":["Cardiovascular","Disease Science"]},{"x":0.434,"y":8.781,"n":1832,"w":["Reproductive Biology","and Infertility"]},{"x":1.146,"y":12.107,"n":1940,"w":["Vascular Pathology and","Critical Inflammation"]},{"x":2.175,"y":11.236,"n":1958,"w":["Skeletal Muscle and","Musculoskeletal Regeneration"]},{"x":0.671,"y":12.794,"n":1761,"w":["Kidney Disease and","Blood Pressure"]},{"x":5.077,"y":4.9,"n":5504,"w":["Intelligent Information","and Control Systems"]},{"x":2.834,"y":10.418,"n":1630,"w":["Neuroscience of","Pain and Anesthesia"]},{"x":4.444,"y":9.229,"n":3381,"w":["Human Movement and","Neurorehabilitation"]},{"x":2.808,"y":4.768,"n":2073,"w":["Weather, Water Hazards","and Disaster Engineering"]},{"x":1.647,"y":7.091,"n":3129,"w":["Animal Evolution,","Ecology and Behavior"]},{"x":2.307,"y":5.164,"n":2727,"w":["Environmental Change and","Ecosystem Observation"]},{"x":1.964,"y":6.404,"n":1837,"w":["Biodiversity and","Ecosystem Conservation"]},{"x":2.043,"y":3.764,"n":1937,"w":["Seismic Resilience and","Infrastructure Maintenance"]},{"x":4.971,"y":8.068,"n":3960,"w":["Perception, Cognition","and Human Interfaces"]},{"x":10.697,"y":8.781,"n":1438,"w":["Linguistic Structure","and Description"]},{"x":2.861,"y":3.685,"n":1527,"w":["Solid Earth","and Geohazards"]},{"x":1.04,"y":0.411,"n":1754,"w":["Particle and","Nuclear Physics"]},{"x":1.779,"y":0.279,"n":1403,"w":["Astrophysics and","Cosmic Observation"]},{"x":-0.094,"y":14.008,"n":1153,"w":["Retinal and Optic","Nerve Disease Science"]},{"x":2.254,"y":1.335,"n":1017,"w":["Solar System and","Space Plasma Science"]},{"x":4.286,"y":6.589,"n":618,"w":["Robot Mechanisms","and Control"]}]},{"sigma":0.15,"places":[{"x":0.592,"y":10.972,"n":4708,"w":["Bone Metabolism and","Periodontal Regeneration"]},{"x":10.433,"y":7.144,"n":5552,"w":["Modern Literature, Art,","and Intellectual History"]},{"x":-2.891,"y":10.154,"n":4141,"w":["Tumor Immunity and","Microenvironment"]},{"x":5.367,"y":1.916,"n":2430,"w":["Geometric Structures","and Algebraic Analysis"]},{"x":8.823,"y":9.731,"n":4431,"w":["STEM Subject","Teaching Development"]},{"x":-0.701,"y":1.335,"n":2510,"w":["Spin and Photon","Quantum Functionality"]},{"x":-2.996,"y":10.919,"n":2331,"w":["Tumor Microenvironment","in GI Cancers"]},{"x":7.504,"y":6.008,"n":4546,"w":["Economic Analysis of","Firms and Markets"]},{"x":-3.286,"y":10.55,"n":1767,"w":["Therapeutic Resistance","in Solid Tumors"]},{"x":0.566,"y":2.867,"n":2186,"w":["Material Strength","and Processing"]},{"x":-0.938,"y":3.104,"n":2113,"w":["Chemistry of Battery and","Ion-Conducting Materials"]},{"x":9.509,"y":6.748,"n":5744,"w":["Colonial Legacies","and Global Order"]},{"x":0.302,"y":6.457,"n":2655,"w":["Plant Environmental","Response Physiology"]},{"x":-1.994,"y":4.319,"n":1365,"w":["Catalytic Molecular","Transformations"]},{"x":2.201,"y":11.262,"n":1487,"w":["Exercise and Skeletal","Muscle Adaptation"]},{"x":0.566,"y":12.899,"n":1817,"w":["Molecular Mechanisms","of Kidney Injury"]},{"x":-3.629,"y":11.289,"n":1079,"w":["Pancreatic Cancer","Microenvironment and Therapy"]},{"x":0.75,"y":6.352,"n":2601,"w":["Plant Genetics and","Environmental Response"]},{"x":-0.411,"y":12.134,"n":1595,"w":["Fatty Liver Disease","Mechanisms and Therapy"]},{"x":0.513,"y":8.807,"n":1679,"w":["Gametogenesis and","Reproductive Medicine"]},{"x":-3.445,"y":9.573,"n":2775,"w":["Cancer Imaging and","Targeted Therapy"]},{"x":7.636,"y":6.695,"n":5897,"w":["Regional Revitalization and","Collaborative Governance"]},{"x":-0.622,"y":2.18,"n":5322,"w":["Functional Materials and","Photonic Measurement"]},{"x":-0.094,"y":14.035,"n":1153,"w":["Therapeutics for","Retinal Diseases"]},{"x":9.536,"y":9.309,"n":2687,"w":["Language Education and","Materials Development"]},{"x":1.489,"y":9.441,"n":1225,"w":["Molecular Pathology","of Neurodegeneration"]},{"x":1.779,"y":12.899,"n":1667,"w":["Molecular Pathogenesis","of Heart Failure"]},{"x":10.802,"y":8.833,"n":1358,"w":["Grammatical Theory and","Language Description"]},{"x":6.502,"y":9.89,"n":3627,"w":["Support Programs for","Children and Families"]},{"x":6.845,"y":10.576,"n":1669,"w":["Nursing Education and","Workforce Development"]},{"x":1.99,"y":9.758,"n":2188,"w":["Neurodegeneration","and Glial Pathology"]},{"x":7.425,"y":9.097,"n":4115,"w":["Early Childhood Care","and Child Support"]},{"x":-1.044,"y":3.659,"n":4556,"w":["Interface Design","of Nanocatalysts"]},{"x":-0.859,"y":10.814,"n":2940,"w":["Autoimmunity, Allergy","and Immune Regulation"]},{"x":10.802,"y":5.692,"n":2971,"w":["East Asian Historical","Sources and Religion"]},{"x":8.665,"y":6.352,"n":1366,"w":["Comparative Politics","and International Order"]},{"x":-0.991,"y":10.391,"n":1731,"w":["Allergy and","Skin Immunity"]},{"x":-1.281,"y":7.065,"n":5248,"w":["Biomolecular Engineering","and Measurement"]},{"x":2.993,"y":3.579,"n":1338,"w":["Observing Earthquake","and Volcanic Processes"]},{"x":-1.255,"y":8.253,"n":1456,"w":["Molecular Machinery","of the Cell"]},{"x":5.948,"y":10.787,"n":2126,"w":["Cancer and Chronic","Illness Care Support"]},{"x":-0.886,"y":8.068,"n":1398,"w":["Organelle and Membrane","Protein Dynamics"]},{"x":2.993,"y":4.768,"n":1780,"w":["Prediction Science","of Storms and Oceans"]},{"x":8.612,"y":8.569,"n":2197,"w":["Comparative Education","Policy Studies"]},{"x":8.401,"y":5.639,"n":1153,"w":["Law Across","Borders and Norms"]},{"x":0.328,"y":12.002,"n":1760,"w":["Metabolic Disease","and Beta Cells"]},{"x":-0.226,"y":8.253,"n":3084,"w":["Antimicrobial Resistance","and Pathogen Epidemiology"]},{"x":1.146,"y":12.107,"n":1991,"w":["Atherosclerosis,","Thrombosis and Hemostasis"]},{"x":4.022,"y":10.919,"n":3960,"w":["Perioperative and","Acute Clinical Care"]},{"x":2.386,"y":5.084,"n":2016,"w":["Ocean Circulation","and Biogeochemistry"]},{"x":-0.938,"y":9.045,"n":2400,"w":["Molecular Virology","of Infection"]},{"x":1.251,"y":11.262,"n":828,"w":["Osteoarthritis and","Cartilage Regeneration"]},{"x":0.592,"y":3.5,"n":1760,"w":["Thermal-Fluid and","Combustion Diagnostics"]},{"x":2.834,"y":10.338,"n":1433,"w":["Neuroinflammation","in Chronic Pain"]},{"x":2.017,"y":3.711,"n":2442,"w":["Structural Members and","Material Degradation"]},{"x":2.043,"y":0.279,"n":1007,"w":["Galaxies and","Supermassive Black Holes"]},{"x":4.417,"y":9.229,"n":2580,"w":["Motor Function Assessment","and Intervention"]},{"x":0.908,"y":0.49,"n":1321,"w":["Precision Nuclear and","Particle Frontiers"]},{"x":1.753,"y":7.17,"n":2933,"w":["Molecular Basis of","Adaptation and Symbiosis"]},{"x":2.439,"y":9.15,"n":1069,"w":["Synaptic Basis of","Neurodevelopmental Disorders"]},{"x":-3.867,"y":10.761,"n":455,"w":["Molecular Oncology","of Urologic Cancers"]},{"x":5.341,"y":11.104,"n":1952,"w":["Chronic Illness","Self-Management Support"]},{"x":4.971,"y":4.873,"n":4000,"w":["Trustworthy","Computing Systems"]},{"x":-2.099,"y":11.421,"n":1352,"w":["Molecular Pathogenesis of","Hematologic Malignancies"]},{"x":5.288,"y":10.022,"n":2117,"w":["Community and Workplace","Health Promotion"]},{"x":9.932,"y":4.873,"n":1296,"w":["Archaeological Science","and Material Culture"]},{"x":2.096,"y":6.378,"n":2084,"w":["Animal Ecology and","Environmental Response"]},{"x":-0.991,"y":11.685,"n":1023,"w":["Pulmonary Fibrosis and","Systemic Autoimmunity"]},{"x":-1.862,"y":3.368,"n":682,"w":["Photofunctional Conjugated","Molecular Design"]},{"x":8.137,"y":7.672,"n":1622,"w":["Care, Welfare and","Social Inclusion"]},{"x":2.65,"y":8.622,"n":1210,"w":["Synaptic Plasticity","and Circuit Formation"]},{"x":-1.308,"y":2.444,"n":1031,"w":["Molecular Photophysics","and Optoelectronics"]},{"x":2.887,"y":9.414,"n":810,"w":["Neurobiology of","Psychiatric Disorders"]},{"x":1.41,"y":3.395,"n":1131,"w":["Structural Integrity","and Flow Mechanics"]},{"x":3.23,"y":10.946,"n":1202,"w":["Skeletal Muscle Assessment","and Contracture Care"]},{"x":3.758,"y":8.411,"n":1328,"w":["Neural Circuits of","Sensation and Behavior"]},{"x":2.597,"y":12.715,"n":1572,"w":["Cardiovascular Imaging","and Risk Prediction"]},{"x":-4.157,"y":10.523,"n":604,"w":["Molecular Therapeutics","in Gynecologic Cancers"]},{"x":-0.358,"y":10.655,"n":752,"w":["Gut Microbiota and","Cellular Senescence"]},{"x":0.935,"y":9.89,"n":1545,"w":["Developmental Origins","of Health and Disease"]},{"x":6.37,"y":8.86,"n":1705,"w":["Assessment and Support in","Neurodevelopmental Disorders"]},{"x":-3.656,"y":8.622,"n":828,"w":["Radiation Therapy","Dosimetry and Protection"]},{"x":1.515,"y":5.507,"n":1244,"w":["Tree Physiology and","Ecosystem Material Cycling"]},{"x":6.845,"y":6.51,"n":834,"w":["Behavioral Experiments","and Social Simulation"]},{"x":4.444,"y":2.339,"n":553,"w":["Analysis of","Nonlinear PDEs"]},{"x":5.077,"y":8.094,"n":2468,"w":["Multisensory","Perception and Display"]},{"x":-0.094,"y":10.101,"n":652,"w":["Oral Microbiome and","Infection Control"]},{"x":1.858,"y":12.345,"n":443,"w":["Anticoagulation and","Extracorporeal Circulation"]},{"x":6.185,"y":9.256,"n":533,"w":["Assessing Well-being","and Intervention"]},{"x":-0.173,"y":3.315,"n":671,"w":["Surface and Interface","Materials Processing"]},{"x":2.043,"y":10.523,"n":717,"w":["Cerebral Ischemia and","Neuroinflammation Therapeutics"]},{"x":4.101,"y":10.154,"n":561,"w":["Sports Injury Prevention","and Conditioning"]},{"x":5.948,"y":5.137,"n":728,"w":["Statistical Inference and","Econometric Data Analysis"]},{"x":1.594,"y":2.471,"n":591,"w":["Electromagnetic Energy","and Power Conversion"]},{"x":1.568,"y":-0.038,"n":507,"w":["Gravitational Waves and","Early Universe Theory"]},{"x":4.866,"y":8.781,"n":662,"w":["Perceptual-Motor","Skill Science"]},{"x":2.36,"y":1.415,"n":1137,"w":["Planet Formation and","Planetary Atmospheres"]},{"x":5.446,"y":7.54,"n":866,"w":["Sound Environment","Analysis and Perception"]},{"x":3.177,"y":8.913,"n":358,"w":["Neural Circuits of","Sleep and Emotion"]},{"x":3.494,"y":9.388,"n":836,"w":["Neuroimaging and Biomarkers","of Neurological Disorders"]},{"x":-1.097,"y":6.22,"n":603,"w":["Enzyme Catalysis","and Biocatalysis"]},{"x":0.275,"y":0.939,"n":576,"w":["Quantum Computing","and Control"]},{"x":0.196,"y":5.19,"n":894,"w":["Wastewater Treatment and","Bioresource Recovery"]},{"x":-0.068,"y":0.886,"n":382,"w":["Quantum Many-Body","Theory and Cold Atoms"]},{"x":1.937,"y":8.701,"n":590,"w":["Developmental Biology","of Brain Formation"]},{"x":-1.915,"y":8.543,"n":622,"w":["Nucleic Acid and","Nanoparticle Delivery"]},{"x":-2.943,"y":8.675,"n":603,"w":["Radiation Imaging and","Therapy in Cancer"]},{"x":4.074,"y":6.616,"n":646,"w":["Embodied Design","and Motion Control"]},{"x":-0.569,"y":6.299,"n":329,"w":["Natural Product Biosynthesis","and Enzyme Discovery"]},{"x":0.961,"y":-0.09,"n":219,"w":["Holography and","Quantum Gravity"]},{"x":1.04,"y":8.332,"n":476,"w":["Livestock Physiology and","Environmental Adaptation"]},{"x":4.549,"y":12.002,"n":472,"w":["Surgical Navigation","and Skill Training"]},{"x":1.278,"y":1.811,"n":342,"w":["Fusion Plasma Transport","and Stability"]},{"x":-4.395,"y":9.863,"n":192,"w":["Castration-Resistant","Prostate Cancer Biology"]},{"x":-1.888,"y":12.53,"n":198,"w":["Hepatitis B Virus Persistence","and Carcinogenesis"]},{"x":-0.252,"y":12.741,"n":289,"w":["Transplant Graft","Rejection and Survival"]},{"x":4.444,"y":5.929,"n":348,"w":["Computational Imaging","and 3D Vision"]},{"x":-0.437,"y":5.058,"n":258,"w":["Biodegradable Plastics","and Biomass Conversion"]},{"x":4.84,"y":6.933,"n":270,"w":["Motion and Material","Expression Media"]},{"x":4.919,"y":6.536,"n":241,"w":["Video Person Analysis","and 3D Imaging"]},{"x":-1.202,"y":12.266,"n":157,"w":["Alloimmunity and GVHD","after Transplantation"]},{"x":5.42,"y":6.642,"n":225,"w":["Pedestrian Safety and","Driver Assistance"]},{"x":-1.888,"y":5.375,"n":246,"w":["Total Synthesis of","Bioactive Natural Products"]},{"x":3.257,"y":7.461,"n":287,"w":["Social Cognition and","Human-Animal Relations"]},{"x":2.465,"y":13.427,"n":174,"w":["Lymphedema and","Lymphatic Repair"]},{"x":4.338,"y":3.263,"n":184,"w":["Verified and High-Performance","Numerical Computing"]}]}],"source":"llm"},"lang":"en","alt":"../../map2d/","daiNames":{"区分なし":"Unclassified","複数":"Multiple areas","A":"A","B":"B","C":"C","D":"D","E":"E","F":"F","G":"G","H":"H","I":"I","J":"J","K":"K"}};
+var is3d = M.is3d;
+var isGlobe = !!M.globe;  // 球面ビュー: 単位球面上の点＋不透明な球（裏側の点を隠して地球儀に見せる）
+var SHARD_SHIFT = Math.log2(M.shardSize);
+var isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+var narrow = window.innerWidth < 640;  // スマホ幅: 凡例をドロワー化・ヘッダー圧縮
+
+// ==== デザイントークン ====
+var INK = '#0b0b0b', MUTED = '#898781', SUB = '#52514e', LINE = '#e1e0d9';
+var SURFACE = '#fcfcfb';
+var PANEL = 'background:#fcfcfb;border:1px solid ' + LINE + ';border-radius:8px;' +
+  'box-shadow:0 3px 12px rgba(0,0,0,0.10);font:12.5px/1.7 -apple-system,sans-serif;color:' + INK;
+
+function esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function fmt(x) { return x.toLocaleString('ja-JP'); }
+
+// ==== 詳細データ（シャード）: det[s] = [[課題番号, 種別idx, タイトル, キーワード], ...] ====
+var det = new Array(M.nShards).fill(null);
+var detPending = new Array(M.nShards).fill(null);
+var detLoaded = 0, allLoaded = false;
+function pad3(s) { return String(s).padStart(3, '0'); }
+function ensureShard(s) {
+  if (det[s]) return Promise.resolve(det[s]);
+  if (detPending[s]) return detPending[s];
+  detPending[s] = fetch('../../shards/' + pad3(s) + '.json?v=' + M.shardVer)
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (rows) {
+      det[s] = rows; detPending[s] = null; detLoaded++;
+      updatePhase2();
+      return rows;
+    })
+    .catch(function (e) { detPending[s] = null; throw e; });
+  return detPending[s];
+}
+var uidOf = null, gidOfUid = null;  // gid（描画順）⇄ uid（課題番号順）。points.bin の末尾から読む
+var colorOf = null;  // gid → 'rgb(r,g,b)'（研究内容由来の連続色。M.textColor のとき points.bin 末尾の RGB から作る）
+// 課題番号 → gid。名簿は課題番号順なので、各シャード先頭の番号（M.shardFirst）で二分探索し、その 1 片だけ読む
+function findGidByAward(award) {
+  award = String(award || '').trim().toUpperCase();
+  if (!award || !gidOfUid) return Promise.resolve(null);
+  var lo = 0, hi = M.shardFirst.length - 1;
+  while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (M.shardFirst[mid] <= award) lo = mid; else hi = mid - 1; }
+  return ensureShard(lo).then(function (rows) {
+    for (var i = 0; i < rows.length; i++) if (rows[i][0] === award) return gidOfUid[lo * M.shardSize + i];
+    return null;
+  }).catch(function () { return null; });
+}
+function awardUrl(row) { return location.origin + location.pathname + '?award=' + encodeURIComponent(row[0]); }
+function shardOf(gid) { return uidOf[gid] >> SHARD_SHIFT; }
+function getRow(gid) {
+  var u = uidOf[gid], d = det[u >> SHARD_SHIFT];
+  return d ? d[u & (M.shardSize - 1)] : null;
+}
+function kakenId(row) { return 'KAKENHI-' + M.ktypes[row[1]] + '-' + row[0]; }
+// 種目名: 詳細行があれば行から（球面は大区分×組でトレースを束ねるため）、なければトレースの種目
+function catOf(gid, row) {
+  if (row && row.length > 4 && M.cats) return M.cats[row[4]];
+  return M.traces[traceOf[gid]].cat || '';
+}
+
+// ==== フェーズ1: points.bin をプログレス付きで取得 ====
+var bar1 = document.getElementById('ka-bar1');
+var loadMsg = document.getElementById('ka-load-msg');
+async function loadPoints(retry) {
+  // 内容ハッシュ付き URL（古い Service Worker のキャッシュに当たらない）。長さが合わなければ 1 回だけ再取得
+  var r = await fetch('../../map2d/points.bin?v=' + M.pointsVer + (retry ? '&r=' + Date.now() : ''), retry ? { cache: 'reload' } : undefined);
+  if (!r.ok) throw new Error('points.bin: ' + r.status);
+  var reader = r.body.getReader();
+  var chunks = [], recv = 0;
+  for (;;) {
+    var c = await reader.read();
+    if (c.done) break;
+    chunks.push(c.value); recv += c.value.length;
+    bar1.style.width = Math.min(100, recv / M.pointsBytes * 100) + '%';
+  }
+  var buf = new Uint8Array(recv), o = 0;
+  for (var i = 0; i < chunks.length; i++) { buf.set(chunks[i], o); o += chunks[i].length; }
+  if (recv !== M.pointsBytes) {
+    if (!retry) return loadPoints(true);
+    throw new Error('Point data has an unexpected length (' + recv + ' / ' + M.pointsBytes + '). Please reload the page');
+  }
+  return buf.buffer;
+}
+
+// ==== 起動 ====
+var plot = document.getElementById('plot');
+var xs, ys, zs, traceOf, gidOffset;
+main().catch(function (e) {
+  loadMsg.innerHTML = 'Loading failed (' + esc(e.message) + ').<br>' +
+    'Check your connection, or that the page is served over HTTP.';
+});
+
+// 2D の縦横比を自前で保つ。fit=true は現在の範囲（自動範囲）全体が収まるよう両軸を等スケールに決め直す。
+// fit=false は x の範囲を正として y の幅だけを画素比に合わせる（ずれが 0.1% 未満なら何もしない）。
+// 自前のピンチ・フライトゥは両軸を同じ比率で変えるので通常は補正が走らず、ズームボックスや画面回転のときだけ働く
+var equalScaleBusy = false;
+function equalScale(fit) {
+  var fl = plot._fullLayout, xa = fl.xaxis, ya = fl.yaxis;
+  if (!xa || !ya || !xa._length || !ya._length || equalScaleBusy) return Promise.resolve();
+  var xr = xa.range, yr = ya.range, W = xa._length, H = ya._length;
+  var cx = (xr[0] + xr[1]) / 2, cy = (yr[0] + yr[1]) / 2, upp;
+  if (fit) upp = Math.max((xr[1] - xr[0]) / W, (yr[1] - yr[0]) / H);
+  else {
+    upp = (xr[1] - xr[0]) / W;
+    if (Math.abs((yr[1] - yr[0]) / H / upp - 1) < 1e-3) return Promise.resolve();
+  }
+  equalScaleBusy = true;
+  var upd = { 'yaxis.range': [cy - upp * H / 2, cy + upp * H / 2] };
+  if (fit) upd['xaxis.range'] = [cx - upp * W / 2, cx + upp * W / 2];
+  return Plotly.relayout(plot, upd).then(function () { equalScaleBusy = false; }, function () { equalScaleBusy = false; });
+}
+function yHalfSpanFor(xHalf) {  // x の半幅に対応する y の半幅（画素比から）
+  var xa = plot._fullLayout.xaxis, ya = plot._fullLayout.yaxis;
+  return xHalf * ya._length / xa._length;
+}
+async function main() {
+  var buf = await loadPoints();
+  loadMsg.textContent = 'Rendering map…';
+  bar1.style.width = '100%';
+  await new Promise(function (res) { setTimeout(res, 30); });  // 描画前にUI更新を反映
+
+  var N = M.n;
+  var i16 = new Int16Array(buf);
+  function deq(k) {
+    var q = M.quant[k], out = new Float32Array(N), base = k * N;
+    var scale = (q.hi - q.lo) / 65535;
+    for (var i = 0; i < N; i++) out[i] = (i16[base + i] + 32768) * scale + q.lo;
+    return out;
+  }
+  xs = deq(0); ys = deq(1); if (is3d) zs = deq(2);
+  // 末尾: gid → uid（課題番号順の通し番号。共有シャードの行を引く）
+  uidOf = new Uint32Array(buf, (is3d ? 3 : 2) * N * 2, N);
+  gidOfUid = new Uint32Array(N);  // 逆引き（課題番号 → uid → gid。URL の ?award= 用）
+  for (var u = 0; u < N; u++) gidOfUid[uidOf[u]] = u;
+  // 点ごとの色（研究内容由来の連続色。M.textColor のとき末尾に RGB 各 1 バイト）
+  var rgb8 = M.textColor ? new Uint8Array(buf, (is3d ? 3 : 2) * N * 2 + N * 4, N * 3) : null;
+  if (rgb8) {
+    colorOf = new Array(N);
+    for (var ci = 0; ci < N; ci++) colorOf[ci] = 'rgb(' + rgb8[ci * 3] + ',' + rgb8[ci * 3 + 1] + ',' + rgb8[ci * 3 + 2] + ')';
+  }
+
+  // gid → トレース番号（検索の表示判定用）と、トレース番号 → 先頭gid
+  traceOf = new Uint16Array(N);
+  gidOffset = [];
+  var data = [];
+  M.traces.forEach(function (t, ti) {
+    if (t.k === 'a') {  // 凡例アンカー（空トレース）: 凡例は常在のアンカーが担う
+      var a = {
+        mode: 'markers', x: [null], y: [null],
+        name: t.label + ' ' + fmt(t.n), legendgroup: t.dai, legendrank: t.rank,
+        showlegend: true, hoverinfo: 'none',
+        visible: t.vis ? true : 'legendonly',
+        marker: { size: 6, color: t.color, opacity: 0.9 },
+        type: is3d ? 'scatter3d' : 'scattergl',
+      };
+      if (is3d) a.z = [null];
+      data.push(a); gidOffset.push(-1);
+      return;
+    }
+    var end = t.off + t.n;
+    for (var g = t.off; g < end; g++) traceOf[g] = ti;
+    var d = {
+      mode: 'markers',
+      x: xs.subarray(t.off, end), y: ys.subarray(t.off, end),
+      name: t.label + ' ' + fmt(t.n), meta: t.cat, legendgroup: t.dai,
+      showlegend: false, hoverinfo: 'none',
+      visible: t.vis ? true : 'legendonly',
+      marker: is3d ? { size: isGlobe ? 1.4 : 1.3, color: colorOf ? colorOf.slice(t.off, end) : t.color, opacity: isGlobe ? 0.75 : 0.55 }
+                   : { size: 2.2, color: colorOf ? colorOf.slice(t.off, end) : t.color, opacity: 0.5 },
+      type: is3d ? 'scatter3d' : 'scattergl',
+    };
+    if (is3d) d.z = zs.subarray(t.off, end);
+    data.push(d); gidOffset.push(t.off);
+  });
+  if (isGlobe) {  // 不透明な球（半径 M.sphereR）を末尾に追加（data 添字＝M.traces 添字を保つ）。gidOffset は -1（点ではない）（data 添字＝M.traces 添字を保つ）。gidOffset は -1（点ではない）
+    var SR = M.sphereR || 0.985;
+    var NU = 60, NV = 30, gx = [], gy = [], gz = [];
+    for (var iv = 0; iv <= NV; iv++) {
+      var th = Math.PI * iv / NV, rx = [], ry = [], rz = [];
+      for (var iu = 0; iu <= NU; iu++) {
+        var ph = 2 * Math.PI * iu / NU;
+        rx.push(SR * Math.sin(th) * Math.cos(ph)); ry.push(SR * Math.sin(th) * Math.sin(ph)); rz.push(SR * Math.cos(th));
+      }
+      gx.push(rx); gy.push(ry); gz.push(rz);
+    }
+    data.push({ type: 'surface', x: gx, y: gy, z: gz, showscale: false, hoverinfo: 'none', showlegend: false,
+      colorscale: [[0, '#f3f2ec'], [1, '#f3f2ec']], opacity: 1,
+      lighting: { ambient: 0.9, diffuse: 0.3, specular: 0.02, roughness: 0.9 }, contours: { x: { highlight: false }, y: { highlight: false }, z: { highlight: false } } });
+    gidOffset.push(-1);
+  }
+
+  var layout = {
+    paper_bgcolor: SURFACE,
+    legend: { itemsizing: 'constant', font: { size: 11 }, groupclick: 'togglegroup' },
+    // 出典・課題番号などの脚注は地図ページには置かない（トップページと noscript・メタ情報にある。2026-09-20 ユーザ決定）
+    margin: { l: 0, r: 0, t: 24, b: 12 },
+  };
+  if (is3d) {
+    layout.scene = {
+      xaxis: { visible: false }, yaxis: { visible: false }, zaxis: { visible: false },
+      aspectmode: 'data', bgcolor: SURFACE, dragmode: 'orbit',
+    };
+    if (isGlobe) {  // 球全体が収まる距離から見る。回転は自由（軸は固定しない）
+      layout.scene.camera = { eye: { x: 1.9, y: 1.4, z: 0.9 }, center: { x: 0, y: 0, z: 0 }, up: { x: 0, y: 0, z: 1 } };
+      layout.scene.aspectmode = 'cube';
+      layout.scene.dragmode = false;  // マウス操作は自前（initMouseGlobe）。Plotly の回転・ズームを切る
+    }
+  } else {
+    layout.plot_bgcolor = SURFACE;
+    layout.xaxis = { visible: false };
+    // 縦横比は scaleanchor を使わず自前で守る（equalScale）。scaleanchor があると範囲変更のたびに Plotly が全再計算の経路に
+    // 入り、点ごとの色配列（v1.3）では 1 回 190ms（外すと 30ms）。スマホのピンチがカクつく原因だった（2026-09-11）
+    layout.yaxis = { visible: false };
+    layout.dragmode = 'pan';
+  }
+  var lassoButton = {  // 自前のなげなわ（Plotly の選択機能は使わない。理由は「囲って集計」の節）
+    name: 'ka-lasso', title: 'Lasso: select and summarize', icon: Plotly.Icons.lasso,
+    click: function () { if (window.kaToggleLasso) window.kaToggleLasso(); },
+  };
+  var placenamesButton = {  // 地名の表示切替（既定オフ。2026-09-18 ユーザ決定。押すと点灯）
+    name: 'ka-placenames', title: 'Place names (toggle)',
+    icon: { width: 24, height: 24, path: 'M2 4h12l7 8-7 8H2z M5 9h7v2H5z M5 13h7v2H5z' },
+    click: function () { if (window.kaTogglePlacenames) window.kaTogglePlacenames(); },
+  };
+  await Plotly.newPlot(plot, data, layout,
+    { scrollZoom: true, displaylogo: false, doubleClick: 'reset', responsive: true,
+      modeBarButtonsToRemove: isGlobe ? ['pan3d', 'zoom3d', 'orbitRotation', 'tableRotation'] : (is3d ? [] : ['select2d', 'lasso2d', 'zoom2d']),
+      modeBarButtonsToAdd: is3d ? (isGlobe ? [placenamesButton] : []) : [lassoButton, placenamesButton] });
+
+  if (isGlobe) {  // 注視点が動いたら（右ドラッグの移動など）中心へ戻す。視点も同じだけ戻して見え方を保つ
+    plot.on('plotly_relayout', function (ev) {
+      var cam = plot._fullLayout.scene && plot._fullLayout.scene.camera;
+      if (!cam || !cam.center) return;
+      var c = cam.center;
+      if (Math.abs(c.x) < 1e-6 && Math.abs(c.y) < 1e-6 && Math.abs(c.z) < 1e-6) return;
+      Plotly.relayout(plot, { 'scene.camera.center': { x: 0, y: 0, z: 0 },
+        'scene.camera.eye': { x: cam.eye.x - c.x, y: cam.eye.y - c.y, z: cam.eye.z - c.z } });
+    });
+  }
+
+  // 狭い画面（スマホ）: 凡例は常時表示せずドロワー（setupUI で生成）に委ね、地図を全面に
+  if (narrow) {
+    var mobile = { showlegend: false };
+    if (!is3d) mobile['margin.b'] = 40;
+    await Plotly.relayout(plot, mobile);
+  }
+  if (!is3d) {  // 初期表示: データ全体が収まる等スケールの範囲（以後の範囲変更でも equalScale が縦横比を保つ）
+    await equalScale(true);
+    plot.on('plotly_relayout', function (ev) {  // 自動範囲に戻ったとき（ダブルクリック等）は全体が収まるよう決め直す
+      var auto = ev && (ev['xaxis.autorange'] || ev['yaxis.autorange']);
+      equalScale(!!auto);
+    });
+  }
+
+  document.getElementById('ka-loading').style.display = 'none';
+  setupUI();
+  startPrefetch();
+  // URL の ?award=課題番号 → その課題へ移動して選択（該当シャード 1 片だけ読む。全件の先読み完了は待たない）
+  var awardParam = new URLSearchParams(location.search).get('award');
+  if (awardParam) {
+    findGidByAward(awardParam).then(function (gid) {
+      if (gid === null || gid === undefined) return;
+      setTimeout(function () { focusPoint(gid); }, is3d ? 700 : 400);  // 初期描画が落ち着いてから、全体図の上でリングを見せてから飛ぶ
+    });
+  }
+}
+
+// ==== フェーズ2: 背景先読み（同時4本）。完了で検索が有効になる ====
+function updatePhase2() {
+  document.getElementById('ka-bar2').style.width = (detLoaded / M.nShards * 100) + '%';
+  document.getElementById('ka-p2-msg').textContent =
+    'Loading details… ' + detLoaded + '/' + M.nShards;
+}
+var prefetchStartedAt = Date.now();
+function startPrefetch() {
+  prefetchStartedAt = Date.now();
+  var p2 = document.getElementById('ka-phase2');
+  p2.style.display = 'block';
+  updatePhase2();
+  var next = 0;
+  function pump() {
+    while (next < M.nShards && (det[next] || detPending[next])) next++;
+    if (next >= M.nShards) {
+      if (detLoaded >= M.nShards) finishPrefetch();
+      return;
+    }
+    ensureShard(next++).catch(function () {}).then(function () { pump(); });
+  }
+  for (var i = 0; i < 4; i++) pump();
+}
+function finishPrefetch() {
+  if (allLoaded) return;
+  allLoaded = true;
+  var q = document.getElementById('ka-q');
+  if (q) { q.disabled = false; q.placeholder = narrow ? 'Search (JP)' : 'Search titles, keywords, award numbers (in Japanese)'; }
+  var p2 = document.getElementById('ka-phase2');
+  // 端末に保存済み（Service Worker）で一瞬で終わった場合は完了表示を出さない。通常は 2 秒で消す
+  if (Date.now() - prefetchStartedAt < 1500) { p2.style.display = 'none'; return; }
+  document.getElementById('ka-bar2-wrap').style.display = 'none';
+  document.getElementById('ka-p2-msg').textContent = '✓ All data loaded';
+  setTimeout(function () { p2.style.display = 'none'; }, 2000);
+}
+
+// ==== UI一式 ====
+// 構造（2026-09-12 に平坦化）: 状態変数と関数は script スコープ、節ごとの init 関数が DOM 生成とイベント登録を行い、
+// setupUI() が読み込み完了後に init を順に呼ぶ。以前は setupUI の 1,400 行の閉包で、その中の var 宣言が
+// main() の代入を巻き上げで上書きする罠があった（homeRange・initEyeDist で 2 回）。状態は必ずここで var 宣言し、
+// init 関数の中では代入だけにする。
+// ---- 読み込み時の範囲／カメラを「全体」として記録 ----
+function initHome() {
+  // 読み込み時の範囲／カメラを「全体」として記録（カードの 全体⇄周辺 切替で戻る先）
+  if (!is3d) homeRange = { x: plot._fullLayout.xaxis.range.slice(), y: plot._fullLayout.yaxis.range.slice() };
+  else { homeCam = liveCamera(); adaptDepth(); }
+}
+
+// ---- ヘッダーバー ----
+var bar;
+var curView;
+var siteMenu;
+var menus;
+function initHeader() {
+  bar = document.createElement('div');
+  bar.id = 'ka-bar';
+  bar.style.cssText = 'position:fixed;top:0;left:0;right:0;height:48px;z-index:998;' +
+    'display:flex;align-items:center;gap:14px;padding:0 18px;background:#fcfcfb;' +
+    'border-bottom:1px solid ' + LINE + ';font:13px -apple-system,sans-serif;color:' + INK;
+  // 左端＝サイトメニュー（羅針盤アイコン。PC はタイトルも含めてホバー、スマホはアイコンのみタップ）:
+  // トップページへ戻る＋他ビューへの直接移動。ウェブアプリ（standalone）モードには戻るボタンがないため必須
+  curView = isGlobe ? 'globe' : (is3d ? 'map3d' : 'map2d');
+  siteMenu = [['../', 'Home', ''], ['../map2d/', '2D map', 'map2d'],
+                  ['../map3d/', '3D map', 'map3d'], ['../globe/', 'Globe', 'globe']].map(function (v, i) {
+    var item = v[2] === curView
+      ? '<div style="padding:6px 16px;color:' + MUTED + ';white-space:nowrap">' + v[1] + '<span style="font-size:11px"> (current)</span></div>'
+      : '<a href="' + v[0] + '" style="display:block;padding:6px 16px;color:' + INK + ';text-decoration:none;white-space:nowrap">' + v[1] + '</a>';
+    return item + (i === 0 ? '<div style="border-top:1px solid ' + LINE + ';margin:4px 0"></div>' : '');
+  }).join('') +
+    // 言語切替 JP / EN: 現在の言語を太字、相手側がリンク（同じビューへ。?award= などは引き継ぐ）。控えめに（ユーザ 2026-12-03）
+    '<div style="border-top:1px solid ' + LINE + ';margin:4px 0"></div>' +
+    '<div style="padding:6px 16px;color:' + MUTED + ';white-space:nowrap;letter-spacing:.08em">' +
+    (M.lang === 'en' ? '<a id="ka-lang">JP</a> / <b style="color:' + INK + ';font-weight:500">EN</b>'
+                     : '<b style="color:' + INK + ';font-weight:500">JP</b> / <a id="ka-lang">EN</a>') + '</div>';
+  bar.innerHTML =
+    '<div id="ka-home-wrap" style="position:relative;align-self:stretch;display:flex;align-items:center">' +
+    '  <span id="ka-home-btn" style="display:flex;align-items:center;gap:8px;cursor:default;white-space:nowrap">' +
+    '    <img src="../../icon-192.png" width="24" height="24" alt="Menu" style="display:block;border-radius:6px">' +
+    '    <span id="ka-title"><b style="font-size:14.5px">' + M.title + '</b>' +
+    '     <span class="ka-sub" style="color:' + MUTED + ';font-size:12px">' + M.sub + '</span>' +
+    '     <span style="color:' + SUB + ';font-size:11px"> ▾</span></span>' +
+    '  </span>' +
+    '  <div id="ka-home-body" style="display:none;position:absolute;top:100%;left:0;min-width:160px;padding:6px 0;' + PANEL + '">' +
+    siteMenu + '</div>' +
+    '</div>' +
+    '<div id="ka-q-wrap" style="position:relative;flex:0 1 300px;min-width:170px">' +
+    '  <input id="ka-q" type="search" placeholder="Loading details…" disabled' +
+    '   style="width:100%;box-sizing:border-box;padding:6px 30px 6px 12px;border:1px solid #cfcec7;' +
+    '   border-radius:15px;background:#fff;font:12.5px -apple-system,sans-serif;outline:none">' +
+    '  <span id="ka-q-clear" title="Clear search" style="display:none;position:absolute;right:6px;top:50%;' +
+    '   transform:translateY(-50%);width:20px;height:20px;line-height:20px;text-align:center;border-radius:10px;' +
+    '   background:#d8d7d0;color:#fff;font-size:14px;cursor:pointer;user-select:none">×</span>' +
+    '  <div id="ka-results" style="display:none;position:absolute;top:36px;left:0;width:380px;' +
+    '   max-height:55vh;overflow-y:auto;padding:8px 12px;' + PANEL + '"></div>' +
+    '</div>' +
+    '<div style="flex:1"></div>' +
+    '<div id="ka-dai-wrap" style="display:none;align-self:stretch;align-items:center">' +
+    '  <span id="ka-dai-btn" style="cursor:default;color:' + SUB + ';white-space:nowrap;font-size:12px">Areas ▾</span>' +
+    '</div>' +
+    (M.colorLegend ? '<div id="ka-color-wrap" style="position:relative;align-self:stretch;display:flex;align-items:center">' +
+    '  <span id="ka-color-btn" style="cursor:default;color:' + SUB + ';white-space:nowrap">Colors ▾</span>' +
+    '  <div id="ka-color-body" style="display:none;position:absolute;top:100%;right:0;' +
+    '   padding:10px 14px;white-space:normal;width:440px;max-width:calc(100vw - 20px);box-sizing:border-box;' + PANEL + '"></div>' +
+    '</div>' : '') +
+    '<div id="ka-filter-wrap" style="position:relative;align-self:stretch;display:flex;align-items:center">' +
+    '  <span id="ka-filter-btn" style="cursor:default;color:' + SUB + '">' + (narrow ? 'Categories ▾' : 'Category filter ▾') + '</span>' +
+    '  <div id="ka-body" style="display:none;position:absolute;top:100%;right:0;' +
+    '   max-height:70vh;overflow-y:auto;padding:8px 14px;white-space:nowrap;' + PANEL + '"></div>' +
+    '</div>' +
+    '<div id="ka-help-wrap" style="position:relative;align-self:stretch;display:flex;align-items:center">' +
+    '  <span id="ka-help-btn" style="cursor:default;color:' + SUB + '">Controls ▾</span>' +
+    '  <div id="ka-help-body" style="display:none;position:absolute;top:100%;right:0;' +
+    '   padding:8px 14px;white-space:nowrap;' + PANEL + '"></div>' +
+    '</div>';
+  document.body.insertBefore(bar, document.body.firstChild);
+  // 選んだ言語を端末に記憶（入口ページが次回この言語へ案内する。地図への直リンクは移さない）
+  var langA = document.getElementById('ka-lang');
+  langA.href = M.alt + location.search;
+  langA.style.cssText = 'color:' + MUTED + ';text-decoration:none';
+  langA.addEventListener('click', function () {
+    try { localStorage.setItem('ka-lang', M.lang === 'en' ? 'ja' : 'en'); } catch (_) {}
+  });
+  if (allLoaded) finishPrefetch();  // 先読みがヘッダー生成より先に終わった場合の取りこぼし
+  // メニュー開閉。マウス=ホバー（斜め移動で一瞬外に出ても閉じない350ms猶予）、
+  // タッチ=ボタンタップでトグル・外側タップで閉じる
+  menus = [['ka-home-wrap', 'ka-home-body', 'ka-home-btn'],
+               ['ka-help-wrap', 'ka-help-body', 'ka-help-btn']];
+  if (M.colorLegend) menus.splice(1, 0, ['ka-color-wrap', 'ka-color-body', 'ka-color-btn']);
+  if (!narrow) menus.splice(1, 0, ['ka-filter-wrap', 'ka-body', 'ka-filter-btn']);  // 狭幅の種目はボトムシート
+  menus.forEach(function (m) {
+    var wrap = document.getElementById(m[0]);
+    var body = document.getElementById(m[1]);
+    if (isTouch) {
+      document.getElementById(m[2]).addEventListener('click', function () {
+        body.style.display = body.style.display === 'none' ? 'block' : 'none';
+      });
+      return;
+    }
+    var closeTimer = null;
+    wrap.addEventListener('mouseenter', function () {
+      if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
+      body.style.display = 'block';
+    });
+    wrap.addEventListener('mouseleave', function () {
+      closeTimer = setTimeout(function () { body.style.display = 'none'; }, 350);
+    });
+  });
+  if (isTouch) {
+    document.addEventListener('click', function (e) {
+      menus.forEach(function (m) {
+        var wrap = document.getElementById(m[0]);
+        if (!wrap.contains(e.target)) document.getElementById(m[1]).style.display = 'none';
+      });
+    });
+  }
+  if (isGlobe) {  // 球面はトレースを大区分×組で束ねるため種目単位の表示切替ができない
+    document.getElementById('ka-filter-wrap').style.display = 'none';
+  }
+  if (narrow) {  // 狭幅ではヘッダーに「操作」「色の見方」を置かず、羅針盤メニューの末尾から開く
+    var homeBody = document.getElementById('ka-home-body'), homeWrap = document.getElementById('ka-home-wrap');
+    var subPanels = [['ka-color-body', 'About the colors'], ['ka-help-body', 'Controls']].filter(function (v) { return document.getElementById(v[0]); });
+    var sep = document.createElement('div');
+    sep.innerHTML = '<div style="border-top:1px solid ' + LINE + ';margin:4px 0"></div>';
+    homeBody.appendChild(sep);
+    subPanels.forEach(function (v) {
+      var body = document.getElementById(v[0]);
+      var link = document.createElement('div');
+      link.style.cssText = 'padding:6px 16px;color:' + INK + ';white-space:nowrap';
+      link.textContent = v[1];
+      homeBody.appendChild(link);
+      homeWrap.appendChild(body);  // 外側タップで閉じる仕組みを共有
+      link.addEventListener('click', function (e) {
+        e.stopPropagation(); homeBody.style.display = 'none';
+        subPanels.forEach(function (w) { document.getElementById(w[0]).style.display = w[0] === v[0] ? 'block' : 'none'; });
+      });
+    });
+    document.getElementById('ka-home-btn').addEventListener('click', function () {
+      subPanels.forEach(function (w) { document.getElementById(w[0]).style.display = 'none'; });
+    });
+    document.addEventListener('click', function (e) {
+      if (!homeWrap.contains(e.target)) subPanels.forEach(function (w) { document.getElementById(w[0]).style.display = 'none'; });
+    });
+  }
+  document.getElementById('ka-help-body').innerHTML = isTouch
+    ? (is3d ? (isGlobe ? '<div>One finger: move / Pinch: zoom around your fingers</div>' : '<div>One finger: rotate / Pinch: zoom / Two-finger drag: pan</div>')
+            : '<div>One finger: pan / Pinch: zoom</div>' +
+              '<div>Double-tap: reset view</div>') +
+      '<div>Tap a point: details card / Tap the card: KAKEN page</div>' +
+      '<div>"Areas" / "Categories": tap a row to show or hide it; show all / hide all</div>' +
+      '<div>Point colors: "About the colors" in the compass menu</div>'
+    : is3d
+    ? (isGlobe ? '<div>Drag: move / Scroll: zoom at the pointer / Double-click: reset view</div>' : '<div>Drag: rotate / Scroll: zoom</div>') +
+      '<div>Hover a point: summary / Click: details card / Click the card: KAKEN page</div>' +
+      '<div>Click a legend entry: show or hide that area / Double-click: show only that area</div>'
+    : '<div>Scroll: zoom / Drag: pan</div>' +
+      '<div>Double-click: reset view</div>' +
+      '<div>Hover a point: summary / Click: details card / Click the card: KAKEN page</div>' +
+      '<div>Click a legend entry: show or hide that area / Double-click: show only that area</div>' +
+      '<div>Lasso (toolbar): draw around points to summarize them (returns to pan mode when done)</div>' +
+      '<div>Esc: clear selection</div>';
+}
+
+// ---- 色の見方（研究内容由来の連続色の凡例: 色相環 12 方位と、そこに集まる課題の特徴語） ----
+function initColorLegend() {
+  if (M.colorLegend) (function () {
+    var L = M.colorLegend, n = L.sectors.length;
+    var W = 440, H = 290, cx = W / 2, cy = H / 2, r0 = 58, r1 = 88, rt = 100;
+    function pt(r, a) { return (cx + r * Math.cos(a)).toFixed(1) + ',' + (cy - r * Math.sin(a)).toFixed(1); }
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="display:block;width:100%;height:auto;font:11px -apple-system,sans-serif">';
+    L.sectors.forEach(function (sc, i) {
+      var a0 = i / n * 2 * Math.PI, a1 = (i + 1) / n * 2 * Math.PI, am = (a0 + a1) / 2;
+      svg += '<path d="M' + pt(r0, a0) + ' L' + pt(r1, a0) + ' A' + r1 + ',' + r1 + ' 0 0 0 ' + pt(r1, a1) +
+        ' L' + pt(r0, a1) + ' A' + r0 + ',' + r0 + ' 0 0 1 ' + pt(r0, a0) + 'Z" fill="rgb(' + sc.rgb.join(',') + ')" stroke="#fcfcfb" stroke-width="1.2"/>';
+      var c = Math.cos(am), tx = cx + rt * c, ty = cy - rt * Math.sin(am);
+      var anchor = c > 0 ? 'start' : 'end';  // 真上・真下付近の隣り合う方位が重ならないよう左右に振り分ける
+      var words = sc.words.slice(0, 2).map(function (w) { return w.length > 11 ? w.slice(0, 10) + '…' : w; });
+      svg += '<text x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) + '" text-anchor="' + anchor + '" fill="' + INK + '">' +
+        words.map(function (w, j) {
+          return '<tspan x="' + tx.toFixed(1) + '" dy="' + (j ? '1.2em' : (0.35 - 0.6 * (words.length - 1)).toFixed(2) + 'em') + '">' + esc(w) + '</tspan>';
+        }).join('') + '</text>';
+    });
+    svg += '<text x="' + cx + '" y="' + (cy - 6) + '" text-anchor="middle" fill="' + SUB + '" font-size="10.5">Hue: position</text>' +
+      '<text x="' + cx + '" y="' + (cy + 8) + '" text-anchor="middle" fill="' + SUB + '" font-size="10.5">on the ring</text></svg>';
+    document.getElementById('ka-color-body').innerHTML = svg +
+      '<div style="font-size:11.5px;line-height:1.55;color:' + INK + ';margin-top:4px">' +
+      'Point colors are derived <b>continuously from the research content (the abstract at the time of award)</b>. They are not the colors of the official review sections.' +
+      ' Projects with similar content get similar colors. Each direction of the ring shows keywords (in Japanese) characteristic of the projects gathered there.' +
+      ' Projects halfway between opposite sides of the ring (between fields) look grayer.<br>' +
+      '<span style="color:' + MUTED + '">Each swatch in the legend of broad areas is the average color of the projects in that area (areas with scattered content, such as Environmental Science, look grayer; Multiple and Unclassified are gray).</span></div>';
+  })();
+}
+
+// ---- 点の詳細表示 ----
+// PC（マウス）: ホバーでプレビュー（カーソル追従・操作不可）、クリックで即 KAKEN ページを開く。
+//   3つのビュー（2D/3D/球面）で共通。カード・リングは使わない（2026-09-05 ユーザ仕様）
+// タッチ端末: タップで詳細カード。カードは点と重ならない位置に置き、点はリングで強調する。
+//   カードのどこをタップしても KAKEN ページが開く（本物のリンク。スクリプトからの
+//   新規タブ起動は iOS で弾かれることがあるため）。× または点のない場所のタップで閉じる。
+var mx, my, hoveredGid, suppressUntil;
+var tipMuteUntil, dragFrom;
+var ELL;
+var tip;
+var card;
+var selGid, selXY;
+var ring;
+var RING;  // 直径(px)
+// 全体 ⇄ 周辺（カードのボタン）。読み込み時の範囲／カメラを「全体」とする
+var homeRange, homeCam;  // initHome で代入（読み込み時の範囲／カメラ）
+var ICON_BTN;
+var ICON_LINK;
+var ICON_SHARE;
+var ICON_ZOOM;
+var ICON_FIT;
+var ICON_CHECK;
+var safeProbe;
+var followRaf, followTimer;
+var lastK, lastT;
+function gidOf(p) {
+  if (!p || !(gidOffset[p.curveNumber] >= 0)) return null;  // 強調リング等の補助トレースは対象外
+  return gidOffset[p.curveNumber] + p.pointNumber;
+}
+
+function kakenUrl(row) { return 'https://kaken.nii.ac.jp/ja/grant/' + kakenId(row) + '/'; }
+
+function pointColor(gid, tr) { return (colorOf && gid !== null && gid !== undefined) ? colorOf[gid] : tr.color; }
+
+function headerHtml(tr, closable, gid) {
+  return '<div style="' + ELL + ';background:' + pointColor(gid, tr) + ';color:#fff;font-weight:600;' +
+    'margin:-6px -9px 4px -9px;padding:4px 9px;border-radius:4.5px 4.5px 0 0;position:relative">' +
+    esc(tr.label) +
+    (closable ? '<span data-close="1" style="position:absolute;right:0;top:0;padding:4px 12px;' +
+                'font-size:15px;line-height:1.4;cursor:pointer">×</span>' : '') + '</div>';
+}
+
+function placeTip() {  // 画面外にはみ出さないようクランプ
+  tip.style.left = Math.max(4, Math.min(mx + 16, window.innerWidth - 336)) + 'px';
+  tip.style.top = Math.max(52, Math.min(my + 12, window.innerHeight - 100)) + 'px';
+}
+
+function renderTip(gid, tr) {
+  if (Date.now() < tipMuteUntil) return;  // 地図の操作中は出さない
+  var row = getRow(gid);
+  var title = row ? esc((row[2] || '(no title)').slice(0, 48))
+                  : '<span style="color:' + MUTED + '">(loading…)</span>';
+  var tail = row ? esc(catOf(gid, row) + ' / ' + row[0]) : esc(catOf(gid, null));
+  tip.innerHTML = headerHtml(tr, false, gid) +
+    '<div style="' + ELL + '">' + title + '</div>' +
+    '<div style="' + ELL + '">' + tail + '</div>' +
+    '<div style="color:' + MUTED + ';font-size:11px">Click for details</div>';
+  tip.style.borderColor = pointColor(gid, tr);
+  tip.style.display = 'block'; placeTip();
+}
+
+// 3D の補完判定: Plotly の 3D は画素ぴったりの判定しかせず、小さい半透明の点では「点の上」でも
+// 下地や空白と判定されることが多い。カメラ行列で全点を画面に投影し、カーソル最寄りの点（許容 tol px、
+// 同点なら手前）を返す。20万点の投影は数ミリ秒
+function proj3dSetup() {  // 現在のカメラの「データ座標→画面座標」行列と、球面の可視判定用の視点
+  var sc = plot._fullLayout.scene && plot._fullLayout.scene._scene;
+  if (!sc || !sc.glplot || !sc.glplot.cameraParams) return null;
+  var cp = sc.glplot.cameraParams, ds = sc.dataScale || [1, 1, 1];
+  var canvas = plot.querySelector('canvas'), rect = canvas.getBoundingClientRect();
+  function mul(a, b) {  // 4x4 列優先 a*b
+    var o = new Float64Array(16);
+    for (var i = 0; i < 4; i++) for (var j = 0; j < 4; j++) {
+      var v = 0; for (var k = 0; k < 4; k++) v += a[k * 4 + i] * b[j * 4 + k];
+      o[j * 4 + i] = v;
+    }
+    return o;
+  }
+  var m = mul(cp.projection, mul(cp.view, cp.model));
+  var E = null;
+  if (isGlobe) {
+    var v = cp.view;
+    E = [-(v[0] * v[12] + v[1] * v[13] + v[2] * v[14]),
+         -(v[4] * v[12] + v[5] * v[13] + v[6] * v[14]),
+         -(v[8] * v[12] + v[9] * v[13] + v[10] * v[14])];
+  }
+  return { m: m, ds: ds, E: E, hw: rect.width / 2, hh: rect.height / 2, ox: rect.left + rect.width / 2, oy: rect.top + rect.height / 2 };
+}
+
+function project3d(g, P) {  // 1点の画面座標 [x, y]（裏側・カメラ後方なら null）
+  P = P || proj3dSetup(); if (!P) return null;
+  var m = P.m, x = xs[g] * P.ds[0], y = ys[g] * P.ds[1], z = zs[g] * P.ds[2];
+  if (P.E && x * P.E[0] + y * P.E[1] + z * P.E[2] <= x * x + y * y + z * z) return null;
+  var w = m[3] * x + m[7] * y + m[11] * z + m[15];
+  if (w <= 0) return null;
+  return [P.ox + (m[0] * x + m[4] * y + m[8] * z + m[12]) / w * P.hw,
+          P.oy - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * P.hh];
+}
+
+function projectXYZ(x0, y0, z0, P) {  // 任意のデータ座標 → [画面 x, 画面 y, 正面度]。球の裏側・カメラ後方なら null
+  var m = P.m, x = x0 * P.ds[0], y = y0 * P.ds[1], z = z0 * P.ds[2], facing = 1;
+  if (P.E) {
+    var pe = x * P.E[0] + y * P.E[1] + z * P.E[2], pp = x * x + y * y + z * z;
+    if (pe <= pp) return null;
+    facing = pe / Math.sqrt(pp * (P.E[0] * P.E[0] + P.E[1] * P.E[1] + P.E[2] * P.E[2]));  // 視線の正面で 1、縁で小さい
+  }
+  var w = m[3] * x + m[7] * y + m[11] * z + m[15];
+  if (w <= 0) return null;
+  return [P.ox + (m[0] * x + m[4] * y + m[8] * z + m[12]) / w * P.hw,
+          P.oy - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * P.hh, facing];
+}
+
+function nearestGid3d(cx, cy, tol) {
+  var P = proj3dSetup(); if (!P) return null;
+  var m = P.m, ds = P.ds, E = P.E;
+  var vis = M.traces.map(function (t, ti) { return t.k === 'd' && traceVisible(ti); });
+  // 球面: 球に隠れる裏側の点を除外する（接平面条件 dot(P, E) > dot(P, P)。E は proj3dSetup で計算）
+  var hw = P.hw, hh = P.hh, ox = P.ox, oy = P.oy;
+  var best = null, bd = tol * tol, bz = Infinity;
+  for (var g = 0; g < M.n; g++) {
+    if (!vis[traceOf[g]]) continue;
+    var x = xs[g] * ds[0], y = ys[g] * ds[1], z = zs[g] * ds[2];
+    if (E && x * E[0] + y * E[1] + z * E[2] <= x * x + y * y + z * z) continue;  // 球の裏側
+    var w = m[3] * x + m[7] * y + m[11] * z + m[15];
+    if (w <= 0) continue;
+    var sx = ox + (m[0] * x + m[4] * y + m[8] * z + m[12]) / w * hw;
+    var sy = oy - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * hh;
+    var dx = sx - cx, dy = sy - cy, d2 = dx * dx + dy * dy;
+    if (d2 > bd) continue;
+    var nz = (m[2] * x + m[6] * y + m[10] * z + m[14]) / w;  // 小さいほど手前
+    if (best === null || nz < bz - 1e-4 || (Math.abs(nz - bz) <= 1e-4 && d2 < bd)) { best = g; bd = Math.max(d2, 0); bz = nz; }
+  }
+  return best;
+}
+
+function hoverGid(gid) {  // 点にホバーした（Plotly 判定 or 補完判定）
+  hoveredGid = gid;
+  if (resolveTap(gid)) return;
+  if (isTouch || selGid !== null) return;
+  var tr = M.traces[traceOf[gid]];
+  renderTip(gid, tr);
+  if (!getRow(gid)) {
+    ensureShard(shardOf(gid)).then(function () {
+      if (hoveredGid === gid && selGid === null) renderTip(gid, tr);
+    }).catch(function () {});
+  }
+}
+
+function hoverNone() { hoveredGid = null; tip.style.display = 'none'; }
+
+// 補完判定に使う位置: 待ち中のタップがあればその位置、タッチ端末は直前のタップ位置、PC はカーソル位置
+// （スマホは合成マウスイベントが来ない環境があり、mx/my が古いままのことがある）
+function pointerXY() {
+  if (pendingTap) return [pendingTap.x, pendingTap.y];
+  return [mx, my];
+}
+
+function showRing(x, y) {
+  ring.style.left = (x - RING / 2) + 'px'; ring.style.top = (y - RING / 2) + 'px'; ring.style.display = 'block';
+}
+
+function hideRing() { ring.style.display = 'none'; }
+
+function isNearView() {
+  if (is3d) {
+    var c = liveCamera(); var d = Math.hypot(c.eye.x - c.ctr.x, c.eye.y - c.ctr.y, c.eye.z - c.ctr.z);
+    var d0 = homeCam ? Math.hypot(homeCam.eye.x - homeCam.ctr.x, homeCam.eye.y - homeCam.ctr.y, homeCam.eye.z - homeCam.ctr.z) : d;
+    return isGlobe ? false : d < d0 * 0.7;  // 球面は距離を変えないので常に「全体」扱い（ボタンは「この点を正面に」）
+  }
+  var xr = plot._fullLayout.xaxis.range; return (xr[1] - xr[0]) < (homeRange ? (homeRange.x[1] - homeRange.x[0]) * 0.5 : 1e9);
+}
+
+function toggleView() {
+  if (selGid === null) return;
+  if (is3d) {
+    if (isGlobe || !isNearView()) { focusPoint3d(selGid); return; }
+    if (homeCam) animateCamera({ 'scene.camera.eye': homeCam.eye, 'scene.camera.center': homeCam.ctr, 'scene.camera.up': homeCam.up }, 1200);
+    return;
+  }
+  if (isNearView()) { if (homeRange) animateRange(homeRange.x, homeRange.y, 1200); }
+  else { var yh2 = yHalfSpanFor(NEAR_SPAN); animateRange([xs[selGid] - NEAR_SPAN, xs[selGid] + NEAR_SPAN], [ys[selGid] - yh2, ys[selGid] + yh2], 1200); }
+}
+
+function renderCard(gid, tr) {
+  var row = getRow(gid);
+  // タイトルは2行分の高さで固定（1行でもカードの高さが変わらない。3行以上は省略記号）
+  var body =
+    '<div style="font-weight:600;line-height:1.4;min-height:2.8em;margin:2px 0;overflow:hidden;' +
+    'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">' +
+    (row ? esc(row[2] || '(no title)') : '<span style="color:' + MUTED + '">(loading…)</span>') +
+    '</div>' +
+    '<div style="' + ELL + ';color:' + SUB + '">' + esc(row ? catOf(gid, row) + ' / ' + row[0] : catOf(gid, null)) + '</div>' +
+    '<div style="' + ELL + ';color:' + MUTED + ';font-size:11.5px;min-height:1.5em">' + esc(row ? row[3] : '') + '</div>';
+  var inner = headerHtml(tr, true, gid) + body;
+  var foot = row
+    ? '<div style="display:flex;gap:4px;align-items:center;margin-top:5px;padding-top:5px;border-top:1px solid ' + LINE + '">' +
+      '<a href="' + esc(kakenUrl(row)) + '" target="_blank" rel="noopener" style="' + ELL + ';flex:1;color:#1c5cab;' +
+      'font-size:11.5px;text-decoration:none">KAKEN <span style="font-size:10px">↗</span></a>' +
+      '<span data-zoom="1" title="' + (isGlobe ? 'Bring this point to the front' : 'Overview ⇄ Nearby') + '" style="' + ICON_BTN + '">' + (isGlobe ? ICON_ZOOM : (isNearView() ? ICON_FIT : ICON_ZOOM)) + '</span>' +
+      '<span data-copy="1" title="Copy link" aria-label="Copy link" style="' + ICON_BTN + '">' + ICON_LINK + '</span>' +
+      (navigator.share ? '<span data-share="1" title="Share" aria-label="Share" style="' + ICON_BTN + '">' + ICON_SHARE + '</span>' : '') + '</div>'
+    : '';
+  card.innerHTML = row
+    ? '<a data-open="1" href="' + esc(kakenUrl(row)) + '" target="_blank" rel="noopener"' +
+      ' style="display:block;color:inherit;text-decoration:none;cursor:pointer">' + inner + '</a>' + foot
+    : inner;
+  card.style.borderColor = pointColor(gid, tr);
+  card.style.display = 'block';
+  // アドレスバーの URL をこの課題のものに（そのままコピーして共有できる）
+  if (row && history.replaceState) history.replaceState(null, '', location.pathname + '?award=' + encodeURIComponent(row[0]));
+}
+
+function copyText(text) {
+  function legacy() {  // clipboard API が使えない／拒否された場合の予備（選択して copy コマンド）
+    return new Promise(function (res, rej) {
+      var ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.appendChild(ta);
+      ta.select(); ta.setSelectionRange(0, text.length);
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+      ta.remove(); ok ? res() : rej(new Error('copy failed'));
+    });
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).catch(legacy);
+  return legacy();
+}
+
+function safeBottom() {  // iOS のホームバー分（env(safe-area-inset-bottom)）を px で
+  if (!safeProbe) {
+    safeProbe = document.createElement('div');
+    safeProbe.style.cssText = 'position:fixed;left:-9999px;top:0;height:0;padding-bottom:env(safe-area-inset-bottom)';
+    document.body.appendChild(safeProbe);
+  }
+  return parseFloat(getComputedStyle(safeProbe).paddingBottom) || 0;
+}
+
+function placeCard(cx, cy) {  // 点（画面座標）と重ならない位置に置く
+  var W = window.innerWidth, H = window.innerHeight;
+  if (narrow) {  // スマホ幅: 基本は画面の下端。点が下端のカードと重なる位置のときだけ上端
+    // （以前は下部に大区分ボタンがあり 64px 上げていた。ボタンをヘッダーへ移した後もその名残が残っていた。2026-09-09 修正）
+    card.style.top = ''; card.style.bottom = '';
+    // 下端に置いたときのカードの上辺を実測（safe-area は env() を読む要素で測る）。
+    // 点のリングがその上辺に掛かるときだけ上端へ（上に出る状況を最小限にする。2026-09-09 ユーザ要望）
+    var bottomTop = H - 12 - safeBottom() - card.offsetHeight;
+    if (cy + RING / 2 + 2 > bottomTop) card.style.top = '56px';
+    else card.style.bottom = 'calc(12px + env(safe-area-inset-bottom))';
+    return;
+  }
+  var w = card.offsetWidth, h = card.offsetHeight, gap = 28;
+  var left = cx + gap;                       // 原則は点の右側
+  if (left + w > W - 8) left = cx - gap - w;  // 入らなければ左側
+  if (left < 8) left = 8;
+  card.style.left = left + 'px';
+  card.style.top = Math.max(56, Math.min(cy - h / 2, H - h - 8)) + 'px';
+}
+
+function selectPoint(gid, cx, cy) {
+  if (!is3d) { var pj = projected(gid); cx = pj[0]; cy = pj[1]; }  // 2Dは点の正確な位置に吸着
+  selGid = gid; selXY = [cx, cy];
+  var tr = M.traces[traceOf[gid]];
+  tip.style.display = 'none';
+  showRing(cx, cy);
+  renderCard(gid, tr); placeCard(cx, cy);
+  if (!getRow(gid)) {
+    ensureShard(shardOf(gid)).then(function () {
+      if (selGid === gid) { renderCard(gid, tr); placeCard(selXY[0], selXY[1]); }
+    }).catch(function () {});
+  }
+}
+
+// 地図を動かしたら選択点の位置を置き直す（リングは追随。PC のカードは点に付いて動く、スマホのカードは下端／上端に固定。
+// 球面の裏側・カメラ後方なら隠す）。2026-09-09 ユーザ「動かしても黒円は消えない、追随する。カードも消えない」
+// 3D/球面: ブラウザの深度バッファは 16 ビットのことが多く（Chrome/Safari とも実測 16）、gl-plot3d の近クリップ面が
+// 0.01 と極端に近いため、少し引くだけで点（半径≈1）と裏側を隠す不透明球（0.985）の前後判定が崩れて同心の縞（z-fighting）が出る
+// （2026-09-10 ユーザ報告）。球の半径や点の散らし、平行投影では解消せず、球を縮める方式は形状の差し替えで引っかかりが出た。
+// 対策＝**近クリップ面 zNear を視距離に応じて遠ざける**（透視投影の深度分解能は zNear に反比例）。値を 1 つ変えるだけで軽い。
+// zNear = 0.4×(視距離 − 1)（球面。最近接の点までの距離のおよそ 4 割）、下限 0.02。
+function adaptDepth() {
+  if (!is3d) return;
+  var sc = plot._fullLayout.scene && plot._fullLayout.scene._scene;
+  if (!sc || !sc.glplot) return;
+  var c = liveCamera(), d = Math.hypot(c.eye.x - c.ctr.x, c.eye.y - c.ctr.y, c.eye.z - c.ctr.z);
+  var margin = isGlobe ? 1.0 : 1.8;  // 注視点から最も近い点までの距離の見積もり（球面は半径 1、3D は箱の対角の半分程度）
+  var zn = Math.max(0.02, 0.4 * (d - margin));
+  if (Math.abs(sc.glplot.zNear - zn) > zn * 0.05) { sc.glplot.zNear = zn; sc.glplot.zFar = Math.max(1000, d * 10); }
+}
+
+function placeSelection() {
+  if (selGid === null) return;
+  var xy = is3d ? project3d(selGid) : projected(selGid);
+  if (!xy) { hideRing(); return; }
+  selXY = xy; showRing(xy[0], xy[1]);
+  if (!narrow) placeCard(xy[0], xy[1]);
+}
+
+function updateSelectionPos() {
+  if (selGid === null) return;
+  if (!followRaf) {
+    followRaf = true;
+    requestAnimationFrame(function () { followRaf = false; placeSelection(); });
+  }
+  // gl3d はカメラ行列の更新が描画ループ側で遅れることがある（遅い端末ほど）ので、少し後に何度か合わせ直す
+  if (is3d) {
+    clearTimeout(followTimer);
+    followTimer = setTimeout(function () { placeSelection(); followTimer = setTimeout(function () { placeSelection();
+      followTimer = setTimeout(placeSelection, 400); }, 200); }, 80);
+  }
+}
+
+function clearSelection() {
+  if (selGid === null) return;
+  selGid = null; selXY = null; card.style.display = 'none'; hideRing();
+  if (history.replaceState && location.search) history.replaceState(null, '', location.pathname);
+}
+
+function openKaken(gid) {
+  var row = getRow(gid);
+  if (!row) {  // 詳細未取得: 取得後、ユーザ操作の有効期間内（transient activation）なら開く。期限切れなら次のクリックで
+    ensureShard(shardOf(gid)).then(function () {
+      var ua = navigator.userActivation;
+      if (ua && ua.isActive) openKaken(gid);
+    }).catch(function () {});
+    return;
+  }
+  var k = kakenId(row), now = Date.now();
+  if (k === lastK && now - lastT < 600) return;
+  lastK = k; lastT = now;
+  var a = document.createElement('a');
+  a.href = kakenUrl(row); a.target = '_blank'; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+// 点が確定したときの動作: PC は即オープン、タッチはカード
+
+function projected(gid) {  // 2D: データ座標→画面座標
+  var fl = plot._fullLayout, rect = plot.getBoundingClientRect();
+  var xr = fl.xaxis.range, yr = fl.yaxis.range;
+  return [rect.left + fl._size.l + (xs[gid] - xr[0]) / (xr[1] - xr[0]) * fl._size.w,
+          rect.top + fl._size.t + (yr[1] - ys[gid]) / (yr[1] - yr[0]) * fl._size.h];
+}
+function initPointDetail() {
+  mx = 0;
+  my = 0;
+  hoveredGid = null;
+  suppressUntil = 0;
+  document.addEventListener('mousemove', function (e) {
+    mx = e.clientX; my = e.clientY;
+    if (tip.style.display !== 'none') placeTip();
+  });
+  // PC: 地図を動かし始めたら（ドラッグ／ホイール）プレビューを消し、操作が終わるまで再表示しない
+  // （2026-09-07 ユーザ仕様。3D は回転中に hover が飛ばず古い吹き出しが残っていた）
+  tipMuteUntil = 0;
+  dragFrom = null;
+  if (!isTouch) {
+    plot.addEventListener('mousedown', function (e) { dragFrom = [e.clientX, e.clientY]; }, true);
+    document.addEventListener('mousemove', function (e) {
+      if (!dragFrom) return;
+      if (Math.abs(e.clientX - dragFrom[0]) > 3 || Math.abs(e.clientY - dragFrom[1]) > 3) {
+        tipMuteUntil = Infinity; hoverNone();
+      }
+    });
+    document.addEventListener('mouseup', function () {
+      if (tipMuteUntil === Infinity) tipMuteUntil = Date.now() + 250;
+      dragFrom = null;
+    });
+    plot.addEventListener('wheel', function () { tipMuteUntil = Date.now() + 350; hoverNone(); },
+                          { capture: true, passive: true });
+  }
+  ELL = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+  // ホバー用プレビュー（マウスのみ）
+  tip = document.createElement('div');
+  tip.id = 'ka-tip';
+  tip.style.cssText = 'position:fixed;display:none;z-index:1000;background:#fff;' +
+    'border:1.5px solid #999;border-radius:6px;padding:6px 9px;pointer-events:none;width:320px;' +
+    'font:12px/1.5 -apple-system,sans-serif;color:' + INK + ';box-shadow:0 2px 8px rgba(0,0,0,0.15)';
+  document.body.appendChild(tip);
+  plot._project3d = function (g) { return project3d(g); };  // 検証用
+  plot.on('plotly_hover', function (d) {
+    if (isTouch) return;  // タッチはタップの自前判定のみ
+    var gid = gidOf(d.points[0]);
+    if (gid === null) {  // 球面の下地など点以外: 3D は補完判定で最寄りの点を探し、なければ外れた扱い
+      var xy = is3d ? pointerXY() : null;
+      var g = xy ? nearestGid3d(xy[0], xy[1], isTouch ? 14 : 8) : null;
+      if (g !== null) hoverGid(g); else hoverNone();
+      return;
+    }
+    hoveredGid = gid;
+    if (resolveTap(gid)) return;      // タップ/クリック直後の遅れて届いた判定 → その点を選択
+    if (isTouch || selGid !== null) return;  // タッチ端末はプレビューなし。カード表示中もプレビューは出さない
+    var tr = M.traces[traceOf[gid]];
+    renderTip(gid, tr);
+    if (!getRow(gid)) {  // 未取得シャードはその場で取得し、まだ同じ点なら描き直す
+      ensureShard(shardOf(gid)).then(function () {
+        if (hoveredGid === gid && selGid === null) renderTip(gid, tr);
+      }).catch(function () {});
+    }
+  });
+  plot.on('plotly_unhover', function () {
+    if (isTouch) return;
+    // 3D の空白判定も補完（小さい点の隙間にカーソルが落ちたとき）。カーソルがプロット外なら外れ
+    if (is3d) {
+      var xy = pointerXY(), r = plot.getBoundingClientRect();
+      if (xy && xy[0] >= r.left && xy[0] <= r.right && xy[1] >= r.top && xy[1] <= r.bottom) {
+        var g = nearestGid3d(xy[0], xy[1], isTouch ? 14 : 8);
+        if (g !== null) { hoverGid(g); return; }
+      }
+    }
+    hoverNone();
+  });
+  // 詳細カード（選択中の点）
+  card = document.createElement('div');
+  card.id = 'ka-card';
+  card.style.cssText = 'position:fixed;display:none;z-index:1001;background:#fff;' +
+    'border:2px solid #999;border-radius:8px;padding:6px 9px;width:320px;box-sizing:border-box;' +
+    'font:12.5px/1.5 -apple-system,sans-serif;color:' + INK + ';box-shadow:0 4px 16px rgba(0,0,0,0.22)';
+  if (narrow) card.style.cssText += ';left:8px;right:8px;width:auto;font-size:13px';
+  document.body.appendChild(card);
+  selGid = null;
+  selXY = null;
+  // 強調リング: DOM 要素を点の画面位置に重ねる（Plotly のトレース更新は 20万点の再描画を伴い、
+  // gl3d では極端に遅くなるため使わない）。2Dはパン・ズーム後に再投影して追随、3Dは回転で消す
+  ring = document.createElement('div');
+  ring.id = 'ka-ring';
+  RING = 16;
+  ring.style.cssText = 'position:fixed;display:none;z-index:997;width:' + RING + 'px;height:' + RING + 'px;' +
+    'border-radius:50%;box-sizing:border-box;border:2.5px solid ' + INK + ';' +
+    'box-shadow:0 0 0 1.5px #fff,inset 0 0 0 1.5px #fff;pointer-events:none';
+  document.body.appendChild(ring);
+  plot._dbgView = function () { return { homeRange: homeRange, homeCam: homeCam, near: isNearView(), sel: selGid, xr: plot._fullLayout.xaxis && plot._fullLayout.xaxis.range }; };  // 検証用
+  // カード下段のアイコンボタン（文字ボタンは場所を取るのでアイコンに。2026-09-09 ユーザ判断。title で補足）
+  ICON_BTN = 'display:inline-flex;align-items:center;justify-content:center;width:28px;height:24px;border:1px solid ' + LINE +
+    ';border-radius:8px;background:#fff;color:#1c5cab;cursor:pointer;user-select:none;-webkit-user-select:none';
+  ICON_LINK = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none">' +
+    '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>';
+  ICON_SHARE = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none">' +
+    '<path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>';
+  ICON_ZOOM = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none">' +
+    '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/><path d="M8 11h6"/><path d="M11 8v6"/></svg>';
+  ICON_FIT = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none">' +
+    '<path d="M3 9V5a2 2 0 0 1 2-2h4"/><path d="M15 3h4a2 2 0 0 1 2 2v4"/><path d="M21 15v4a2 2 0 0 1-2 2h-4"/><path d="M9 21H5a2 2 0 0 1-2-2v-4"/></svg>';
+  ICON_CHECK = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none">' +
+    '<path d="M20 6L9 17l-5-5"/></svg>';
+  safeProbe = null;
+  followRaf = false;
+  followTimer = null;
+  // PC: クリックで即 KAKEN ページ（新規タブ）。DOM click と plotly_click の両方から呼ばれ得るので 600ms で重複抑止
+  lastK = null;
+  lastT = 0;
+  card.addEventListener('click', function (e) {
+    var t = e.target;
+    if (t.getAttribute('data-close')) { e.preventDefault(); clearSelection(); return; }
+    if (t.getAttribute('data-zoom')) {
+      e.preventDefault(); e.stopPropagation(); toggleView();
+      if (!isGlobe) setTimeout(function () { t.innerHTML = isNearView() ? ICON_FIT : ICON_ZOOM; }, 1300);
+      return;
+    }
+    if (t.getAttribute('data-copy') || t.getAttribute('data-share')) {
+      e.preventDefault(); e.stopPropagation();
+      var row = selGid !== null ? getRow(selGid) : null; if (!row) return;
+      var url = awardUrl(row);
+      if (t.getAttribute('data-share')) {
+        navigator.share({ title: row[2] || row[0], url: url }).catch(function () {});
+        return;
+      }
+      copyText(url).then(function () {  // 1.5 秒だけチェック印に
+        t.innerHTML = ICON_CHECK; t.title = 'Copied';
+        setTimeout(function () { t.innerHTML = ICON_LINK; t.title = 'Copy link'; }, 1500);
+      }).catch(function () { t.title = 'Could not copy'; });
+      return;
+    }
+    // それ以外はアンカーの既定動作（新規タブで KAKEN ページ）
+  });
+  plot._projected = function (g) { return projected(g); };  // 検証用
+}
+
+// ---- クリック/タップ → 選択 ----
+var lastTouchXY, lastTouchAt;  // 3Dタッチ: plotly_click に座標が乗らないため直前のタッチ位置を使う
+var gestureMoved;  // 直近の押下→離す操作で動いたか（3Dのみ更新）
+var pendingTap;
+function resolveTap(gid) {
+  if (!pendingTap) return false;
+  var t = pendingTap; clearTimeout(t.timer); pendingTap = null;
+  selectPoint(gid, t.x, t.y);  // PC もカード（2026-09-09 決定。KAKEN はカードのクリックで）
+  return true;
+}
+
+function cancelTap(clear) {
+  if (!pendingTap) return;
+  clearTimeout(pendingTap.timer); pendingTap = null;
+  if (clear) clearSelection();
+}
+function initSelection() {
+  plot.on('plotly_doubleclick', function () { suppressUntil = Date.now() + 700; });
+  // 2D: パン・ピンチ直後のクリック/タップは無視（relayout を合図に抑止）。選択中はカードを点に追随
+  plot.on('plotly_relayout', function () {
+    updateSelectionPos(); adaptDepth();
+    if (is3d) return;
+    suppressUntil = Date.now() + 400;
+  });
+  plot.on('plotly_relayouting', function () { updateSelectionPos(); });  // 2D のドラッグ中（範囲が確定する前）
+  // 3D: gl3d はただのクリック/タップでも relayout を出すため relayout は使えない。
+  // 押下→離す間に実際に動かした（回転した）操作かどうかを記録し、その操作由来のクリックは無視する
+  lastTouchXY = null;
+  lastTouchAt = 0;
+  gestureMoved = false;
+  if (is3d) {
+    var down3 = null;
+    function down3End(x, y) {
+      gestureMoved = !!down3 && (Math.abs(x - down3[0]) > 10 || Math.abs(y - down3[1]) > 10);
+      // 回転しても選択は保つ（リングが追随する。2026-09-09）
+      down3 = null;
+    }
+    plot.addEventListener('mousedown', function (e) { down3 = [e.clientX, e.clientY]; }, true);
+    plot.addEventListener('mouseup', function (e) { down3End(e.clientX, e.clientY); }, true);
+    var down3At = 0;
+    plot.addEventListener('touchstart', function (e) {
+      down3 = (e.touches.length === 1) ? [e.touches[0].clientX, e.touches[0].clientY] : null;
+      down3At = Date.now();
+    }, { capture: true, passive: true });
+    plot.addEventListener('touchend', function (e) {
+      if (e.touches.length || !e.changedTouches.length) return;
+      var c = e.changedTouches[0];
+      var wasTap = !!down3 && Date.now() - down3At < 500;
+      down3End(c.clientX, c.clientY);
+      lastTouchXY = [c.clientX, c.clientY]; lastTouchAt = Date.now();
+      // タッチ端末の 3D/球面: タップは Plotly の判定を使わず、タップ位置から自前で最寄りの点を決める
+      // （合成マウスイベントや判定バッファ、描画フレーム待ちに依存しないので実機で安定する）
+      if (wasTap && !gestureMoved && Date.now() >= suppressUntil) {
+        var g = nearestGid3d(c.clientX, c.clientY, 18);
+        if (g === null) clearSelection(); else selectPoint(g, c.clientX, c.clientY);
+      }
+    }, { capture: true, passive: true });
+  }
+  // 選択のトリガ（2Dタッチ以外）は DOM の click（押下→離すで動いていない操作）:
+  //  (a) ホバー中の点があればその場で選択（PC はマウスが点の上で止まってからクリックされる）
+  //  (b) なければ、遅れて届く plotly_click / plotly_hover を少し待ってその点を選択
+  //      （gl3d の判定は描画フレーム後に届き、押下が短いと click 自体が出ないこともある）
+  //  (c) 期限内に届かなければ点のない場所として選択解除
+  // 古いカードは新しい判定が届くまで消さない（消えてから出る「ちらつき」を避ける）
+  pendingTap = null;
+  plot.addEventListener('click', function (e) {
+    if (isTouch) return;  // タッチは 2D/3D とも自前のタップ処理
+    var now = Date.now();
+    if (gestureMoved || now < suppressUntil) return;
+    var xy = (isTouch && now - lastTouchAt < 1000) ? lastTouchXY : [e.clientX, e.clientY];
+    cancelTap(false);
+    if (!isTouch && hoveredGid !== null) { selectPoint(hoveredGid, xy[0], xy[1]); return; }
+    // 2D の plotly_click は DOM click より先に同期で届くので待ちは短くてよい。gl3d は描画フレーム後に届く
+    pendingTap = { x: xy[0], y: xy[1], timer: setTimeout(function () { cancelTap(true); }, is3d ? 700 : 60) };
+  });
+  plot.on('plotly_click', function (d) {
+    if (isTouch) return;
+    var gid = gidOf(d.points[0]);
+    if (gid === null) {  // 球面の下地など点以外: タップ位置の最寄りの点で補完し、なければ空白扱い
+      if (pendingTap) {
+        var g = nearestGid3d(pendingTap.x, pendingTap.y, isTouch ? 14 : 8);
+        if (g !== null) { resolveTap(g); return; }
+      }
+      cancelTap(true); return;
+    }
+    if (Date.now() < suppressUntil || gestureMoved) return;
+    resolveTap(gid);  // 待ちが無い（click より先に届いた等）場合は、直後の DOM click が開くので何もしない
+  });
+}
+
+// ---- タッチ端末: 地図を動かしても選択は閉じない ----
+// （2026-09-09 変更）タッチで地図を動かしても選択は保ち、リングが追随する。解除は空白のタップと × のみ
+
+// ---- 2Dタッチ端末のタップ処理（Plotlyのタッチ経由ヒットテストは信頼できないため、
+// タップ座標から最近傍の可視点を自前判定） ----
+function nearestGid(cx, cy) {
+  var fl = plot._fullLayout, rect = plot.getBoundingClientRect();
+  var l = fl._size.l, t = fl._size.t, w = fl._size.w, h = fl._size.h;
+  var px = cx - rect.left, py = cy - rect.top;
+  if (px < l || px > l + w || py < t || py > t + h) return null;
+  var xr = fl.xaxis.range, yr = fl.yaxis.range;
+  var xppu = w / (xr[1] - xr[0]), yppu = h / (yr[1] - yr[0]);
+  var xd = xr[0] + (px - l) / xppu, yd = yr[1] - (py - t) / yppu;
+  var tol = 18, best = null, bd = tol * tol;
+  for (var g = 0; g < M.n; g++) {
+    if (!traceVisible(traceOf[g])) continue;
+    var ddx = (xs[g] - xd) * xppu, ddy = (ys[g] - yd) * yppu;
+    var d2 = ddx * ddx + ddy * ddy;
+    if (d2 < bd) { bd = d2; best = g; }
+  }
+  return best;
+}
+
+function handleTap(cx, cy) {
+  if (Date.now() < suppressUntil) return;
+  var gid = nearestGid(cx, cy);
+  if (gid === null) { clearSelection(); return; }
+  selectPoint(gid, cx, cy);
+}
+function initTap2d() {
+  if (isTouch && !is3d) {
+    var tapStart = null;
+    plot.addEventListener('touchstart', function (e) {
+      tapStart = (e.touches.length === 1)
+        ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null;
+    }, { capture: true, passive: true });
+    plot.addEventListener('touchend', function (e) {
+      if (!tapStart || e.touches.length) return;
+      if (lassoMode || Date.now() - lassoEndedAt < 500) { tapStart = null; return; }  // 囲いの操作はタップにしない
+      var c = e.changedTouches[0];
+      var moved = Math.abs(c.clientX - tapStart.x) > 10 || Math.abs(c.clientY - tapStart.y) > 10;
+      var slow = Date.now() - tapStart.t > 500;
+      tapStart = null;
+      if (!moved && !slow) handleTap(c.clientX, c.clientY);
+    }, { capture: true, passive: true });
+  }
+}
+
+// ---- 検索（タイトル・キーワード・課題番号の部分一致 → ハイライト＋一覧） ----
+var qInput;
+var qResults;
+var hlIndex, qTimer;
+var camAnim;
+var NEAR_SPAN;  // 着地の半幅（データ座標）。周辺の島と隣接分野が見える程度
+var rangeAnim;
+var qClear;
+function clearHighlight() {
+  if (hlIndex !== null) { Plotly.deleteTraces(plot, hlIndex); hlIndex = null; }
+  qResults.style.display = 'none'; qResults.innerHTML = '';
+}
+
+function traceVisible(ti) {
+  var v = plot.data[ti].visible;
+  return v === undefined || v === true;
+}
+
+// 3D/球面: カメラをその点に向けてから（球面は点が正面に来る向き、3D は注視点を点に移して寄る）、
+// 描画後に点の画面座標を求めてタッチはリング＋カード。PC はカメラ移動のみ
+function focusPoint3d(gid) {
+  plot._lastFocus = gid;  // 検証用
+  var cam = liveCamera();
+  var eye = cam.eye, ctr = cam.ctr, up = cam.up;
+  // Plotly のカメラ座標（eye/center）は、データ座標 × dataScale にシーンの model 行列（アスペクト比の拡縮＋箱の中心への
+  // 平行移動）を掛けた空間で表される。model を掛け忘れると 3D（箱が原点対称でない）で注視点がずれる
+  var sc = plot._fullLayout.scene._scene, ds = (sc && sc.dataScale) || [1, 1, 1];
+  var sx = xs[gid] * ds[0], sy = ys[gid] * ds[1], sz = zs[gid] * ds[2];
+  var mm = sc && sc.glplot && sc.glplot.cameraParams && sc.glplot.cameraParams.model;
+  var px = sx, py = sy, pz = sz, upd;
+  if (mm) {
+    px = mm[0] * sx + mm[4] * sy + mm[8] * sz + mm[12];
+    py = mm[1] * sx + mm[5] * sy + mm[9] * sz + mm[13];
+    pz = mm[2] * sx + mm[6] * sy + mm[10] * sz + mm[14];
+  }
+  if (isGlobe) {
+    var n = Math.hypot(px, py, pz) || 1, d = Math.hypot(eye.x, eye.y, eye.z);
+    var ux = px / n, uy = py / n, uz = pz / n;
+    var upv = Math.abs(uz) > 0.9 ? { x: 0, y: 1, z: 0 } : { x: 0, y: 0, z: 1 };  // 極付近では上向きを差し替え
+    upd = { 'scene.camera.eye': { x: ux * d, y: uy * d, z: uz * d }, 'scene.camera.center': { x: 0, y: 0, z: 0 }, 'scene.camera.up': upv };
+  } else {
+    var dx = eye.x - ctr.x, dy = eye.y - ctr.y, dz = eye.z - ctr.z, len = Math.hypot(dx, dy, dz) || 1;
+    var dist = Math.max(0.6, Math.min(len, 1.1));  // 近づきすぎない範囲で寄る（周辺が見える程度）
+    upd = { 'scene.camera.center': { x: px, y: py, z: pz },
+            'scene.camera.eye': { x: px + dx / len * dist, y: py + dy / len * dist, z: pz + dz / len * dist }, 'scene.camera.up': up };
+  }
+  // 先に選択して（リング＋カード）、カメラを 1.2 秒かけて補間する。リングは追随で付いてくる
+  var xy0 = project3d(gid) || [window.innerWidth / 2, window.innerHeight / 2];
+  selectPoint(gid, xy0[0], xy0[1]);
+  animateCamera(upd, 1200);
+}
+
+function animateCamera(target, ms) {
+  var c0 = liveCamera();
+  var e1 = target['scene.camera.eye'], c1 = target['scene.camera.center'], u1 = target['scene.camera.up'] || c0.up;
+  var t0 = performance.now(), token = {};
+  camAnim = token;
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function lerp(a, b, t) { return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t }; }
+  function step(now) {
+    if (camAnim !== token) return;
+    var t = Math.min(1, (now - t0) / ms), k = ease(t), eye;
+    if (isGlobe) {  // 方向は slerp、距離は線形
+      var d0 = Math.hypot(c0.eye.x, c0.eye.y, c0.eye.z), d1 = Math.hypot(e1.x, e1.y, e1.z);
+      var a = { x: c0.eye.x / d0, y: c0.eye.y / d0, z: c0.eye.z / d0 }, b = { x: e1.x / d1, y: e1.y / d1, z: e1.z / d1 };
+      var cosw = Math.max(-1, Math.min(1, a.x * b.x + a.y * b.y + a.z * b.z)), w = Math.acos(cosw), dir;
+      if (w < 1e-4) dir = b;
+      else { var sa = Math.sin((1 - k) * w) / Math.sin(w), sb = Math.sin(k * w) / Math.sin(w);
+             dir = { x: a.x * sa + b.x * sb, y: a.y * sa + b.y * sb, z: a.z * sa + b.z * sb }; }
+      var d = d0 + (d1 - d0) * k;
+      eye = { x: dir.x * d, y: dir.y * d, z: dir.z * d };
+    } else eye = lerp(c0.eye, e1, k);
+    var upd = { 'scene.camera.eye': eye, 'scene.camera.center': lerp(c0.ctr, c1, k), 'scene.camera.up': t < 1 ? c0.up : u1 };
+    Plotly.relayout(plot, upd).then(updateSelectionPos);
+    if (t < 1) requestAnimationFrame(step); else camAnim = null;
+  }
+  requestAnimationFrame(step);
+}
+
+function liveCamera() {
+  var sc = plot._fullLayout.scene && plot._fullLayout.scene._scene;
+  var c = (sc && sc.getCamera) ? sc.getCamera() : (plot._fullLayout.scene.camera || {});
+  var eye = c.eye || { x: 1.25, y: 1.25, z: 1.25 }, ctr = c.center || { x: 0, y: 0, z: 0 }, up = c.up || { x: 0, y: 0, z: 1 };
+  return { eye: { x: eye.x, y: eye.y, z: eye.z }, ctr: { x: ctr.x, y: ctr.y, z: ctr.z }, up: { x: up.x, y: up.y, z: up.z } };
+}
+
+function focusPoint(gid) {
+  if (is3d) { focusPoint3d(gid); return; }
+  var xy = projected(gid); selectPoint(gid, xy[0], xy[1]);  // 先に選択（現在の倍率でリング＋カード）
+  var yh = yHalfSpanFor(NEAR_SPAN);  // 縦横比を保った着地範囲（scaleanchor なし）
+  animateRange([xs[gid] - NEAR_SPAN, xs[gid] + NEAR_SPAN], [ys[gid] - yh, ys[gid] + yh], 1200);
+}
+
+function animateRange(xr1, yr1, ms) {
+  var fl = plot._fullLayout, xr0 = fl.xaxis.range.slice(), yr0 = fl.yaxis.range.slice();
+  var t0 = performance.now(), token = {};
+  rangeAnim = token;
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function mix(r0, r1, k) {  // 中心は線形、幅は対数補間
+    var c0 = (r0[0] + r0[1]) / 2, c1 = (r1[0] + r1[1]) / 2, w0 = r0[1] - r0[0], w1 = r1[1] - r1[0];
+    var c = c0 + (c1 - c0) * k, w = Math.exp(Math.log(w0) + (Math.log(w1) - Math.log(w0)) * k);
+    return [c - w / 2, c + w / 2];
+  }
+  function step(now) {
+    if (rangeAnim !== token) return;
+    var t = Math.min(1, (now - t0) / ms), k = ease(t);
+    Plotly.relayout(plot, { 'xaxis.range': mix(xr0, xr1, k), 'yaxis.range': mix(yr0, yr1, k) }).then(placeSelection);
+    if (t < 1) requestAnimationFrame(step); else rangeAnim = null;
+  }
+  requestAnimationFrame(step);
+}
+
+function runSearch(q) {
+  clearHighlight();
+  q = q.trim().toLowerCase();
+  if (q.length < 2) return;
+  var hits = [];
+  for (var gid = 0; gid < M.n && hits.length < 2000; gid++) {
+    var ti = traceOf[gid];
+    if (!traceVisible(ti)) continue;
+    var row = getRow(gid);
+    if (!row) continue;
+    var tr = M.traces[ti];
+    var hay = (row[2] + '、' + row[3] + '、' + row[0] + '、' + catOf(gid, row)).toLowerCase();
+    if (hay.indexOf(q) < 0) continue;
+    hits.push({ gid: gid, row: row, tr: tr, cat: catOf(gid, row) });
+  }
+  if (!hits.length) {
+    qResults.innerHTML = '<span style="color:' + MUTED + '">No matches</span>';
+    qResults.style.display = 'block';
+    return;
+  }
+  var overlay = {
+    x: hits.map(function (h) { return xs[h.gid]; }),
+    y: hits.map(function (h) { return ys[h.gid]; }),
+    mode: 'markers', hoverinfo: 'none', showlegend: false,
+    marker: { size: is3d ? 4 : 9, color: 'rgba(11,11,11,0)',
+              line: { width: 2, color: INK } },
+    type: is3d ? 'scatter3d' : 'scattergl',
+  };
+  if (is3d) overlay.z = hits.map(function (h) { return zs[h.gid]; });
+  Plotly.addTraces(plot, overlay).then(function () { hlIndex = plot.data.length - 1; });
+  var html = '<b>' + fmt(hits.length) + (hits.length >= 2000 ? '+' : '') +
+    ' hits</b><span style="color:' + MUTED + '"> (first 30)</span><br>';
+  hits.slice(0, 30).forEach(function (h, k) {
+    html += '<a href="#" class="ka-hit" data-k="' + k + '" style="display:block;' +
+      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#1c5cab;' +
+      'text-decoration:none;padding:1px 0">' + esc((h.row[2] || '').slice(0, 48)) +
+      ' <span style="color:' + MUTED + '">' + esc(h.cat + ' / ' + h.row[0]) +
+      '</span></a>';
+  });
+  qResults.innerHTML = html;
+  qResults.style.display = 'block';
+  qResults.querySelectorAll('.ka-hit').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      var h = hits[parseInt(a.getAttribute('data-k'), 10)];
+      if (isTouch) qResults.style.display = 'none';  // スマホは結果窓が地図を覆うので閉じる（強調は残す）
+      focusPoint(h.gid);
+    });
+  });
+}
+
+function updateClearBtn() { qClear.style.display = qInput.value ? 'block' : 'none'; }
+
+function resetSearch() { qInput.value = ''; clearHighlight(); updateClearBtn(); }
+function initSearch() {
+  qInput = document.getElementById('ka-q');
+  qResults = document.getElementById('ka-results');
+  hlIndex = null;
+  qTimer = null;
+  // カメラの補間。球面は視線方向を球面補間（大円に沿って回る）、3D は eye/center を線形補間
+  camAnim = null;
+  // その課題へ移動して選択（検索ヒットのクリック、URL の ?award= で共用）
+  window.focusPoint = focusPoint;
+  NEAR_SPAN = 2.5;
+  // 2D の範囲を補間（対数で、拡大率が一定の速さで変わるように）。リングは各フレームで追随
+  rangeAnim = null;
+  // 入力欄右端の × : 検索語・強調・結果窓をすべて消す。結果窓の外をクリック/タップ: 結果窓だけ閉じる
+  // （地図上の強調は残す）。入力欄に戻れば結果窓を再表示する（2026-09-09 ユーザ仕様）
+  qClear = document.getElementById('ka-q-clear');
+  qClear.addEventListener('click', function (e) { e.preventDefault(); resetSearch(); if (!isTouch) qInput.focus(); });
+  document.addEventListener('pointerdown', function (e) {
+    if (qResults.style.display === 'none') return;
+    var wrap = document.getElementById('ka-q-wrap');
+    if (!wrap.contains(e.target)) qResults.style.display = 'none';
+  }, true);
+  qInput.addEventListener('focus', function () {
+    if (qInput.value.trim().length >= 2 && qResults.innerHTML) qResults.style.display = 'block';
+  });
+  qInput.addEventListener('input', function () {
+    updateClearBtn();
+    if (qTimer) clearTimeout(qTimer);
+    qTimer = setTimeout(function () { runSearch(qInput.value); }, 300);
+  });
+  qInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { resetSearch(); qInput.blur(); e.stopPropagation(); }
+  });
+}
+
+// ---- 種目フィルタ ----
+var counts;
+var order;
+var cats;
+var boxes;
+function setCategory(cat, on) {
+  var idx = [], vis = [];
+  plot.data.forEach(function (t, i) {
+    if (t.meta !== cat) return;
+    if (!on) { idx.push(i); vis.push(false); return; }
+    var v = true;
+    plot.data.some(function (s) {
+      if (s.legendgroup === t.legendgroup && s.visible !== false) {
+        v = (s.visible === undefined) ? true : s.visible;
+        return true;
+      }
+      return false;
+    });
+    idx.push(i); vis.push(v);
+  });
+  if (idx.length) Plotly.restyle(plot, { visible: vis }, idx);
+}
+function initCategoryFilter() {
+  counts = {};
+  M.traces.forEach(function (t) {
+    if (t.k === 'd') counts[t.cat] = (counts[t.cat] || 0) + t.n;
+  });
+  order = M.catOrder;
+  cats = order.filter(function (c) { return counts[c] !== undefined; }).concat(
+    Object.keys(counts).filter(function (c) { return order.indexOf(c) < 0; })
+      .sort(function (a, b) { return counts[b] - counts[a]; }));
+  document.getElementById('ka-body').innerHTML =
+    '<a href="#" id="ka-selall" style="color:#1c5cab;text-decoration:none">Select all</a>&nbsp; ' +
+    '<a href="#" id="ka-selnone" style="color:#1c5cab;text-decoration:none">Clear all</a>' +
+    cats.map(function (c) {
+      return '<label style="display:block;white-space:nowrap;cursor:pointer">' +
+        '<input type="checkbox" class="ka-cat" checked style="vertical-align:-2px"> ' +
+        esc(c) + ' <span style="color:' + MUTED + '">' + fmt(counts[c]) + '</span></label>';
+    }).join('');
+  boxes = document.querySelectorAll('.ka-cat');
+  boxes.forEach(function (cb, i) {
+    cb.addEventListener('change', function () { setCategory(cats[i], cb.checked); });
+  });
+  document.getElementById('ka-selall').addEventListener('click', function (e) {
+    e.preventDefault();
+    boxes.forEach(function (cb, i) { cb.checked = true; setCategory(cats[i], true); });
+  });
+  document.getElementById('ka-selnone').addEventListener('click', function (e) {
+    e.preventDefault();
+    boxes.forEach(function (cb, i) { cb.checked = false; setCategory(cats[i], false); });
+  });
+}
+
+// ---- 囲って集計（自前のなげなわ） ----
+// Plotly の lasso/select は選択後に全トレースの選択状態を再計算する（点ごとの色配列では 20 万点 × 174 本で数秒。
+// スマホでは固まって見える。2026-09-11）。ここでは Plotly の選択機能を使わず、画面座標で多角形を描いて
+// 点の内外を自前で判定し（20 万点で数十 ms）、内訳とキーワードを集計する。強調表示はせず、輪郭線と集計パネルで示す。
+var selPanel;
+var lassoMode, lassoBtn, lassoSvg, lassoPath, lassoVeil, lassoPts, lassoData, lassoPointerId, lassoEndedAt;
+function setLassoMode(on) {
+  lassoMode = !!on;
+  if (lassoSvg) {
+    // 描いている間はポインタを受ける。結果表示中は表示だけして操作は下の地図へ通す
+    lassoSvg.style.display = (lassoMode || lassoData) ? 'block' : 'none';
+    lassoSvg.style.pointerEvents = lassoMode ? 'auto' : 'none';
+  }
+  if (lassoBtn) lassoBtn.classList.toggle('active', lassoMode);
+  if (lassoMode) { lassoClearOutline(); clearSelection(); hoverNone(); }
+}
+
+function lassoClearOutline() {
+  if (lassoPath) lassoPath.setAttribute('d', '');
+  if (lassoVeil) lassoVeil.setAttribute('d', '');
+  lassoPts = null; lassoData = null;
+  if (lassoSvg && !lassoMode) lassoSvg.style.display = 'none';
+}
+
+function pathOf(pts) {
+  var d = 'M' + pts[0][0].toFixed(1) + ',' + pts[0][1].toFixed(1);
+  for (var i = 1; i < pts.length; i++) d += 'L' + pts[i][0].toFixed(1) + ',' + pts[i][1].toFixed(1);
+  return d + 'Z';
+}
+
+// 囲った多角形（データ座標）を現在の範囲で描き直す。地図を動かしても囲いが追随する
+function lassoRender() {
+  if (!lassoData || !lassoPath) return;
+  var fl = plot._fullLayout, xr = fl.xaxis.range, yr = fl.yaxis.range, sz = fl._size;
+  var sx = sz.w / (xr[1] - xr[0]), sy = sz.h / (yr[1] - yr[0]);
+  var pts = lassoData.map(function (q) { return [sz.l + (q[0] - xr[0]) * sx, sz.t + (yr[1] - q[1]) * sy]; });
+  // 膜は描画領域（軸の内側）だけにかけ、凡例やツールバーは霞ませない
+  var x0 = sz.l, y0 = sz.t, x1 = sz.l + sz.w, y1 = sz.t + sz.h;
+  lassoPath.setAttribute('d', pathOf(pts));
+  lassoVeil.setAttribute('d', 'M' + x0 + ',' + y0 + 'H' + x1 + 'V' + y1 + 'H' + x0 + 'Z ' + pathOf(pts));
+}
+
+function closeSelPanel() { selPanel.style.display = 'none'; lassoClearOutline(); setLassoMode(false); }
+
+function lassoLocal(e) {  // ポインタ位置 → plot 要素内の座標
+  var r = plot.getBoundingClientRect();
+  return [e.clientX - r.left, e.clientY - r.top];
+}
+
+function lassoDraw() {
+  if (!lassoPts || lassoPts.length < 2) return;
+  lassoPath.setAttribute('d', pathOf(lassoPts));
+}
+
+function topEntries(obj, n) {
+  return Object.keys(obj).sort(function (a, b) { return obj[b] - obj[a]; }).slice(0, n);
+}
+
+function summarizeGids(gids) {
+  if (!gids.length) { selPanel.style.display = 'none'; lassoClearOutline(); return; }
+  var n = gids.length, dais = {}, cts = {}, kws = {}, missing = 0;
+  gids.forEach(function (gid) {
+    var tr = M.traces[traceOf[gid]];
+    dais[tr.dai] = (dais[tr.dai] || 0) + 1;
+    var row = getRow(gid);
+    var cat = tr.cat || (row ? M.cats[row[4]] : null);
+    if (cat) cts[cat] = (cts[cat] || 0) + 1;
+    if (!row) { missing++; return; }
+    if (row[3]) {
+      row[3].split('、').forEach(function (w) { if (w) kws[w] = (kws[w] || 0) + 1; });
+    }
+  });
+  var html = '<div style="display:flex;align-items:center;gap:10px"><b style="flex:1">Selected: ' + fmt(n) + ' projects</b>' +
+    '<a href="#" id="ka-selclear" style="color:' + MUTED + ';padding:2px 10px;border:1px solid ' + LINE + ';border-radius:12px;' +
+    'text-decoration:none;font-size:11.5px">Close ×</a></div>';
+  html += '<span style="color:' + SUB + '">Areas:</span> ' + topEntries(dais, 5).map(function (g) {
+    return esc((M.daiNames && M.daiNames[g]) || g) + ' ' + fmt(dais[g]);
+  }).join(' / ') + '<br>';
+  html += '<span style="color:' + SUB + '">Categories:</span> ' + topEntries(cts, 4).map(function (c) {
+    return esc(c) + ' ' + fmt(cts[c]);
+  }).join(' / ') + '<br>';
+  html += '<span style="color:' + SUB + '">Frequent keywords:</span>' +
+    (missing ? ' <span style="color:' + MUTED + '"> (' + fmt(missing) +
+      ' still loading, not counted)</span>' : '') + '<br>' +
+    topEntries(kws, 10).map(function (w) {
+      return '<span style="display:inline-block;background:#eef3fa;border:1px solid #c9d8ee;' +
+        'border-radius:4px;padding:0 6px;margin:1px 2px">' + esc(w) +
+        ' <span style="color:' + MUTED + '">' + kws[w] + '</span></span>';
+    }).join('');
+  selPanel.innerHTML = html;
+  selPanel.style.display = 'block';
+  document.getElementById('ka-selclear').addEventListener('click', function (e) {
+    e.preventDefault(); closeSelPanel();
+  });
+}
+function initLasso() {
+  selPanel = document.createElement('div');
+  selPanel.style.cssText = 'position:fixed;bottom:14px;left:14px;z-index:999;display:none;' +
+    (narrow ? 'right:14px;max-height:40vh;' : 'max-width:400px;max-height:55vh;') + 'overflow-y:auto;padding:10px 14px;' + PANEL;
+  document.body.appendChild(selPanel);
+  lassoMode = false;
+  lassoBtn = null;
+  lassoSvg = null;
+  lassoPath = null;
+  lassoVeil = null;
+  lassoPts = null;
+  lassoData = null;
+  lassoPointerId = null;
+  lassoEndedAt = 0;
+  window.kaToggleLasso = function () {
+    setLassoMode(!lassoMode);
+    // Plotly が click 直後に active を外すので一拍置いて上書き（ボタンは作り直されることがあるので毎回探す）
+    setTimeout(function () { var b = plot.querySelector('.modebar-btn[data-title="Lasso: select and summarize"]'); if (b) b.classList.toggle('active', lassoMode); }, 0);
+  };
+  plot._dbgLasso = function () { return { mode: lassoMode, outline: !!(lassoPath && lassoPath.getAttribute('d')), veil: !!(lassoVeil && lassoVeil.getAttribute('d')), data: lassoData ? lassoData.length : 0, panel: selPanel.style.display }; };  // 検証用
+  if (!is3d) {
+    var mbBtns = plot.querySelectorAll('.modebar-btn');
+    for (var bi = 0; bi < mbBtns.length; bi++) if (mbBtns[bi].getAttribute('data-title') === 'Lasso: select and summarize') lassoBtn = mbBtns[bi];
+    lassoSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    lassoSvg.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;z-index:5;display:none;touch-action:none;cursor:crosshair';
+    // 囲い終えた後は、囲いの外側に薄い膜をかけて内側だけ鮮やかに残す（evenodd の穴あき矩形。Plotly には触らないので軽い）
+    lassoVeil = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    lassoVeil.setAttribute('fill', 'rgba(252,252,251,0.62)');
+    lassoVeil.setAttribute('fill-rule', 'evenodd');
+    lassoVeil.setAttribute('stroke', 'none');
+    lassoSvg.appendChild(lassoVeil);
+    lassoPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    lassoPath.setAttribute('fill', 'rgba(28,92,171,0.08)');
+    lassoPath.setAttribute('stroke', '#1c5cab');
+    lassoPath.setAttribute('stroke-width', '1.5');
+    lassoPath.setAttribute('stroke-dasharray', '5 4');
+    lassoSvg.appendChild(lassoPath);
+    plot.style.position = 'relative';
+    plot.appendChild(lassoSvg);
+  }
+  if (lassoSvg) {
+    lassoSvg.addEventListener('pointerdown', function (e) {
+      if (!lassoMode || lassoPointerId !== null) return;
+      e.preventDefault(); e.stopPropagation();
+      lassoPointerId = e.pointerId; lassoPts = [lassoLocal(e)];
+      try { lassoSvg.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    lassoSvg.addEventListener('pointermove', function (e) {
+      if (e.pointerId !== lassoPointerId) return;
+      e.preventDefault();
+      var q = lassoLocal(e), last = lassoPts[lassoPts.length - 1];
+      if (Math.abs(q[0] - last[0]) + Math.abs(q[1] - last[1]) < 2) return;
+      lassoPts.push(q); lassoDraw();
+    });
+    function lassoEnd(e) {
+      if (e.pointerId !== lassoPointerId) return;
+      lassoPointerId = null; lassoEndedAt = Date.now();
+      var pts = lassoPts;
+      if (!pts || pts.length < 3) { lassoClearOutline(); setLassoMode(false); return; }
+      // 多角形をデータ座標で保持し、囲い終えたら移動モードへ（囲いは追随表示）
+      var fl = plot._fullLayout, xr = fl.xaxis.range, yr = fl.yaxis.range, sz = fl._size;
+      lassoData = pts.map(function (q) { return [xr[0] + (q[0] - sz.l) / sz.w * (xr[1] - xr[0]), yr[1] - (q[1] - sz.t) / sz.h * (yr[1] - yr[0])]; });
+      setLassoMode(false);
+      lassoRender();
+      summarizeGids(gidsInPolygon(pts));
+    }
+    lassoSvg.addEventListener('pointerup', lassoEnd);
+    lassoSvg.addEventListener('pointercancel', lassoEnd);
+    // 多角形の内側の点（表示中のトレースのみ）。画面座標で射線法
+    function gidsInPolygon(poly) {
+      var fl = plot._fullLayout, xr = fl.xaxis.range, yr = fl.yaxis.range, sz = fl._size;
+      var sx = sz.w / (xr[1] - xr[0]), sy = sz.h / (yr[1] - yr[0]);
+      var n = poly.length, px = new Float64Array(n), py = new Float64Array(n);
+      var minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
+      for (var i = 0; i < n; i++) {
+        px[i] = poly[i][0]; py[i] = poly[i][1];
+        if (px[i] < minx) minx = px[i]; if (px[i] > maxx) maxx = px[i];
+        if (py[i] < miny) miny = py[i]; if (py[i] > maxy) maxy = py[i];
+      }
+      var vis = plot.data.map(function (t) { return t.visible === true || t.visible === undefined; });
+      var out = [];
+      for (var g = 0; g < M.n; g++) {
+        if (!vis[traceOf[g]]) continue;
+        var X = sz.l + (xs[g] - xr[0]) * sx, Y = sz.t + (yr[1] - ys[g]) * sy;
+        if (X < minx || X > maxx || Y < miny || Y > maxy) continue;
+        var inside = false;
+        for (var a = 0, b = n - 1; a < n; b = a++) {
+          if ((py[a] > Y) !== (py[b] > Y) && X < (px[b] - px[a]) * (Y - py[a]) / (py[b] - py[a]) + px[a]) inside = !inside;
+        }
+        if (inside) out.push(g);
+      }
+      return out;
+    }
+    // 地図を動かしたら囲いを描き直す（パネルも残す）
+    plot.on('plotly_relayouting', lassoRender);
+    plot.on('plotly_relayout', lassoRender);
+    window.addEventListener('resize', function () { setTimeout(lassoRender, 100); });
+  }
+  // Esc: 囲いと選択を解除
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    clearSelection();
+    closeSelPanel();
+  });
+}
+
+// ---- ボトムシート（スマホ幅のみ）: 大区分と種目で同じ部品を使う ----
+// 行＝（色の丸）名前・件数。行タップで表示切替（状態は濃淡）。上部に「すべて表示／すべて非表示」。
+// 「のみ」ボタンは廃止（一度すべて非表示にしてから必要なものを表示する方式。2026-09-09 ユーザ判断）。
+// 大区分は Plotly 凡例の代替、種目は PC のチェックボックス一覧の代替（同じ操作は同じ形にする。2026-09-09）
+var sheetBackdrop, openSheetEl;
+function buildSheet(cfg) {  // cfg: {id, title, hint, items:[{label,color?,n}], isOn(i), toggle(i), all(on)}
+  if (!sheetBackdrop) {
+    sheetBackdrop = document.createElement('div');
+    sheetBackdrop.style.cssText = 'position:fixed;inset:0;z-index:1000;background:rgba(20,20,15,0.3);' +
+      'opacity:0;visibility:hidden;transition:opacity .25s';
+    document.body.appendChild(sheetBackdrop);
+    sheetBackdrop.addEventListener('click', function () { if (openSheetEl) openSheetEl.close(); });
+  }
+  var sheet = document.createElement('div');
+  sheet.id = cfg.id;
+  sheet.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:1001;' +
+    'background:#fcfcfb;border-top:1px solid ' + LINE + ';border-radius:16px 16px 0 0;' +
+    'box-shadow:0 -6px 24px rgba(0,0,0,0.18);transform:translateY(105%);' +
+    'transition:transform .28s cubic-bezier(.2,.8,.25,1);' +
+    'padding:10px 16px calc(16px + env(safe-area-inset-bottom));max-height:72vh;overflow-y:auto;' +
+    'font:12.5px/1.6 -apple-system,sans-serif;color:' + INK;
+  var BTN = 'padding:4px 10px;border:1px solid ' + LINE + ';border-radius:12px;background:#fff;color:#1c5cab;font-size:11.5px';
+  sheet.innerHTML =
+    '<div style="width:36px;height:4px;border-radius:2px;background:#d5d4cc;margin:0 auto 10px"></div>' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px">' +
+    '<b style="font-size:14px">' + cfg.title + '</b>' +
+    '<span style="color:' + MUTED + ';font-size:11px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + cfg.hint + '</span>' +
+    '<span class="ka-sheet-all" style="' + BTN + '">Show all</span>' +
+    '<span class="ka-sheet-none" style="' + BTN + '">Hide all</span></div>' +
+    '<div style="display:grid;grid-template-columns:1fr;gap:5px">' +
+    cfg.items.map(function (it, i) {
+      return '<div class="ka-sheet-item" data-i="' + i + '" style="display:flex;align-items:center;' +
+        'min-width:0;gap:8px;border:1px solid ' + LINE + ';border-radius:9px;padding:6px 10px;' +
+        'background:#fff;transition:opacity .15s">' +
+        (it.color ? '<span style="flex:none;width:11px;height:11px;border-radius:50%;background:' + it.color + '"></span>' : '') +
+        '<span style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(it.label) + '</span>' +
+        '<span style="color:' + MUTED + ';font-size:11px">' + fmt(it.n) + '</span></div>';
+    }).join('') + '</div>';
+  document.body.appendChild(sheet);
+  var rows = sheet.querySelectorAll('.ka-sheet-item');
+  function refresh() {
+    rows.forEach(function (el) { el.style.opacity = cfg.isOn(parseInt(el.getAttribute('data-i'), 10)) ? '' : '0.35'; });
+  }
+  var api = {
+    open: function () { clearSelection(); sheet.style.transform = 'translateY(0)'; sheetBackdrop.style.opacity = '1';
+                        sheetBackdrop.style.visibility = 'visible'; openSheetEl = api; },
+    close: function () { sheet.style.transform = 'translateY(105%)'; sheetBackdrop.style.opacity = '0';
+                         sheetBackdrop.style.visibility = 'hidden'; openSheetEl = null; },
+    refresh: refresh,
+  };
+  rows.forEach(function (el) {
+    el.addEventListener('click', function () { cfg.toggle(parseInt(el.getAttribute('data-i'), 10)); refresh(); });
+  });
+  sheet.querySelector('.ka-sheet-all').addEventListener('click', function () { cfg.all(true); refresh(); });
+  sheet.querySelector('.ka-sheet-none').addEventListener('click', function () { cfg.all(false); refresh(); });
+  refresh();
+  return api;
+}
+function initSheets() {
+  sheetBackdrop = null;
+  openSheetEl = null;
+  if (narrow) {
+    // 大区分シート
+    var anchors = M.traces.filter(function (t) { return t.k === 'a'; })
+      .sort(function (a, b) { return a.rank - b.rank; });  // 凡例順（A〜K→複数→区分なし）
+    var daiOn = {};
+    anchors.forEach(function (t) { daiOn[t.dai] = t.vis; });
+    // 表示状態 daiOn をまとめて反映（1回の restyle。3D では restyle ごとに再アップロードが走るため）
+    function applyDai() {
+      var idx = [], vis = [];
+      plot.data.forEach(function (t, i) {
+        if (!t.legendgroup || !(t.legendgroup in daiOn)) return;
+        var on = daiOn[t.legendgroup];
+        if (on) { if (t.visible === 'legendonly') { idx.push(i); vis.push(true); } }
+        else if (t.visible !== false) { idx.push(i); vis.push('legendonly'); }
+      });
+      if (idx.length) Plotly.restyle(plot, { visible: vis }, idx);
+    }
+    document.getElementById('ka-dai-wrap').style.display = 'flex';
+    var daiSheet = buildSheet({
+      id: 'ka-dai-drawer', title: 'Broad areas', hint: 'Tap: show / hide',
+      items: anchors.map(function (t) { return { label: t.label, color: t.color, n: t.n }; }),
+      isOn: function (i) { return !!daiOn[anchors[i].dai]; },
+      toggle: function (i) { daiOn[anchors[i].dai] = !daiOn[anchors[i].dai]; applyDai(); },
+      all: function (on) { anchors.forEach(function (a) { daiOn[a.dai] = on; }); applyDai(); },
+    });
+    document.getElementById('ka-dai-btn').addEventListener('click', daiSheet.open);
+
+    // 種目シート（球面は種目フィルタなし）
+    if (!isGlobe) {
+      var catOn = {};
+      cats.forEach(function (c) { catOn[c] = true; });
+      function applyCats() {  // 全種目の表示状態を 1 回の restyle で反映（大区分の非表示 legendonly は尊重）
+        var idx = [], vis = [];
+        plot.data.forEach(function (t, i) {
+          if (!(t.meta in catOn)) return;
+          if (!catOn[t.meta]) { idx.push(i); vis.push(false); return; }
+          var v = (t.legendgroup in daiOn) ? (daiOn[t.legendgroup] ? true : 'legendonly') : true;
+          idx.push(i); vis.push(v);
+        });
+        if (idx.length) Plotly.restyle(plot, { visible: vis }, idx);
+        boxes.forEach(function (cb, i) { cb.checked = !!catOn[cats[i]]; });  // PC 用一覧とも同期
+      }
+      var catSheet = buildSheet({
+        id: 'ka-cat-drawer', title: 'Categories', hint: 'Tap: show / hide',
+        items: cats.map(function (c) { return { label: c, n: counts[c] }; }),
+        isOn: function (i) { return !!catOn[cats[i]]; },
+        toggle: function (i) { catOn[cats[i]] = !catOn[cats[i]]; applyCats(); },
+        all: function (on) { cats.forEach(function (c) { catOn[c] = on; }); applyCats(); },
+      });
+      document.getElementById('ka-filter-btn').addEventListener('click', catSheet.open);
+      document.getElementById('ka-body').style.display = 'none';
+    }
+  }
+}
+
+// ---- 2本指ピンチズーム（2D・タッチ端末のみ。Plotly 2Dカルテシアンは
+// タッチのピンチに対応していないため自前実装。1本指パンはPlotly標準） ----
+function tDist(t) {
+  var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+function initPinch2d() {
+  if (isTouch && !is3d) {
+    var pinch = null, pinchRaf = false;
+    plot.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 2) return;
+      e.stopPropagation();  // Plotlyのパン処理に2本指を渡さない
+      var fl = plot._fullLayout;
+      pinch = {
+        d0: tDist(e.touches),
+        cx: (e.touches[0].clientX + e.touches[1].clientX) / 2,
+        cy: (e.touches[0].clientY + e.touches[1].clientY) / 2,
+        xr: fl.xaxis.range.slice(), yr: fl.yaxis.range.slice(),
+        rect: plot.getBoundingClientRect(),
+        sz: { l: fl._size.l, t: fl._size.t, w: fl._size.w, h: fl._size.h },
+      };
+    }, { capture: true, passive: true });
+    plot.addEventListener('touchmove', function (e) {
+      if (!pinch || e.touches.length !== 2) return;
+      e.preventDefault(); e.stopPropagation();
+      if (pinchRaf) return;
+      pinchRaf = true;
+      var s = pinch.d0 / tDist(e.touches);  // 指を広げる=s<1=ズームイン
+      requestAnimationFrame(function () {
+        pinchRaf = false;
+        if (!pinch) return;
+        var fx = (pinch.cx - pinch.rect.left - pinch.sz.l) / pinch.sz.w;
+        var fy = (pinch.cy - pinch.rect.top - pinch.sz.t) / pinch.sz.h;
+        var xc = pinch.xr[0] + (pinch.xr[1] - pinch.xr[0]) * fx;
+        var yc = pinch.yr[1] - (pinch.yr[1] - pinch.yr[0]) * fy;  // 画面yは下向き
+        Plotly.relayout(plot, {
+          'xaxis.range': [xc - (xc - pinch.xr[0]) * s, xc + (pinch.xr[1] - xc) * s],
+          'yaxis.range': [yc - (yc - pinch.yr[0]) * s, yc + (pinch.yr[1] - yc) * s],
+        });
+      });
+    }, { capture: true, passive: false });
+    plot.addEventListener('touchend', function (e) {
+      if (e.touches.length < 2) pinch = null;
+    }, { capture: true, passive: true });
+  }
+}
+
+// ---- 3D/球面のカメラ操作（自前。タッチは 3D・球面とも、マウスは球面のみ）----
+// Plotly の 3D はタッチの回転終了時に内部状態からカメラを書き戻すことがあり、こちらの relayout と
+// 競合して「ピンチで初期の向きに戻る」「離すと前の位置に戻る」が起きた。タッチ端末では Plotly に
+// タッチイベントを一切渡さず（capture で stopPropagation）、1本指=回転、2本指=拡大縮小（+3Dは移動）を
+// すべて自前のカメラ状態から計算して relayout で渡す。
+// 球面はマウスも自前（2026-10-22、Google マップ流）: Plotly の回転は倍率に関係なく 1px＝一定角で、寄ると少し引いただけで
+// 景色が飛び、ホイールは球の中心にしか寄れなかった。scene.dragmode=false で Plotly のマウス操作を切り、
+//  - ドラッグ: 画面中央の面の点がポインタと同じだけ動く回転角（1:1。寄るほど少ししか回らない）
+//  - ホイール／ピンチ: ポインタ（指の間）の下の面の点がその場に留まるよう、距離を変えてから球を回す
+// 3D（箱）のマウスは Plotly のまま（面がないので 1:1 の基準がない）。
+function v3(x, y, z) { return { x: x, y: y, z: z }; }
+
+function vsub(a, b) { return v3(a.x - b.x, a.y - b.y, a.z - b.z); }
+
+function vadd(a, b) { return v3(a.x + b.x, a.y + b.y, a.z + b.z); }
+
+function vmul(a, k) { return v3(a.x * k, a.y * k, a.z * k); }
+
+function vdot(a, b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+
+function vcross(a, b) { return v3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x); }
+
+function vlen(a) { return Math.sqrt(vdot(a, a)); }
+
+function vnorm(a) { var l = vlen(a) || 1; return vmul(a, 1 / l); }
+
+function vrot(v, axis, ang) {  // ロドリゲスの回転公式（axis は単位ベクトル）
+  var c = Math.cos(ang), sn = Math.sin(ang);
+  return vadd(vadd(vmul(v, c), vmul(vcross(axis, v), sn)), vmul(axis, vdot(axis, v) * (1 - c)));
+}
+
+function tCenter(t) { return [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2]; }
+
+var FOVY = Math.PI / 4;        // gl-plot3d の既定の縦の画角（透視投影）
+var ROT_FEEL = 1.0;            // 球面ドラッグの感度（1＝画面中央の面がポインタに 1:1 で付いてくる）
+var WHEEL_ZOOM_100PX = 1.25;   // ホイール 100px あたりの距離の倍率
+var GLOBE_NEAR = 0.03;         // 面にどこまで寄れるか（面までの距離 ÷ 球の半径）
+var GLOBE_FAR = 4.0;           // どこまで離れられるか（読み込み時の視距離の倍率）
+var INERTIA = true;
+var cam3 = { pending: null, raf: false, last: null, inert: null, samples: [], rotK: 0, rotK0: null, initDist: null };
+
+function camNow() {  // いま基準にすべきカメラ: 慣性中はその値、relayout 待ちならその値、でなければ最後に適用した値、無ければ実機
+  if (cam3.inert) return cam3.inert.cam;
+  return cam3.pending || cam3.last || liveCamera();
+}
+
+function camBasis(c) {  // 視線 f、画面右 r、画面上 u
+  var f = vnorm(vsub(c.ctr, c.eye));
+  var r = vnorm(vcross(f, c.up));
+  return { f: f, r: r, u: vcross(r, f) };
+}
+
+function applyCam(c) {  // 1 フレームに 1 回だけ relayout（イベントの方が速い）
+  cam3.last = c;
+  cam3.pending = c;
+  if (cam3.raf) return;
+  cam3.raf = true;
+  requestAnimationFrame(function () {
+    cam3.raf = false;
+    if (!cam3.pending) return;
+    var pc = cam3.pending; cam3.pending = null;
+    pointSizeApply('nodraw');  // 点の大きさを倍率に合わせる（同じフレームで描かれる）
+    Plotly.relayout(plot, { 'scene.camera.eye': pc.eye, 'scene.camera.center': pc.ctr, 'scene.camera.up': pc.up })
+      .then(function () { updateSelectionPos(); adaptDepth(); });
+  });
+}
+
+function canvasRect() { var cv = plot.querySelector('canvas'); return cv ? cv.getBoundingClientRect() : plot.getBoundingClientRect(); }
+
+function surfaceR() {  // 球面: 球の半径（カメラ座標系）。3D: 0（注視点までの距離で代用）
+  if (!isGlobe) return 0;
+  var sc = plot._fullLayout.scene._scene, ds = (sc && sc.dataScale) || [1, 1, 1];
+  var mm = sc && sc.glplot && sc.glplot.cameraParams && sc.glplot.cameraParams.model;
+  var x = ds[0];
+  return mm ? Math.hypot(mm[0] * x, mm[1] * x, mm[2] * x) : x;
+}
+
+function pixelAngle(c) {  // 1px あたりの回転角
+  var rect = canvasRect(), R = surfaceR(), d = vlen(vsub(c.eye, c.ctr));
+  if (isGlobe) {
+    // 画面中央の面の点（視点からの距離 d−R）が 1px 動くのに要する角: 1px の世界での大きさ ÷ 半径
+    var ds = Math.max(d - R, GLOBE_NEAR * R);
+    cam3.rotK = ROT_FEEL * 2 * ds * Math.tan(FOVY / 2) / (Math.max(rect.height, 1) * R);
+    return cam3.rotK;
+  }
+  // 3D: 既定の視距離で「画面幅のドラッグ＝半回転」、寄ったら注視点までの距離に比例して弱める（2026-09-09 ユーザ指摘）
+  if (cam3.rotK0 === null) cam3.rotK0 = Math.max(cam3.initDist || d, 1e-3);
+  var ratio = Math.min(1.5, Math.max(0.02, d / cam3.rotK0));
+  cam3.rotK = Math.PI / Math.max(rect.width, 1) * ratio;
+  return cam3.rotK;
+}
+
+function rotateByPixels(c, bs, dx, dy, k) {
+  // ポインタの動きに場面が付いてくる向き: 右へ動かす→場面が右へ→カメラは上方向軸まわりに逆回転。
+  // 自由回転（固定軸なし）: 回転軸はジェスチャ開始時のカメラの上・右ベクトル
+  var f1 = vrot(vsub(c.eye, c.ctr), bs.u, -dx * k), up1 = vrot(c.up, bs.r, -dy * k);
+  f1 = vrot(f1, bs.r, -dy * k);
+  return { eye: vadd(c.ctr, f1), ctr: c.ctr, up: up1 };
+}
+
+function pixelRay(c, bs, px, py) {  // 画素 (px,py) を通る視線の方向（カメラ座標系、単位ベクトル）。透視投影 fovy、縦横比＝画素比
+  var rect = canvasRect(), t = Math.tan(FOVY / 2);
+  var nx = (px - (rect.left + rect.width / 2)) / (rect.width / 2), ny = -(py - (rect.top + rect.height / 2)) / (rect.height / 2);
+  return vnorm(vadd(vadd(bs.f, vmul(bs.r, nx * t * rect.width / rect.height)), vmul(bs.u, ny * t)));
+}
+
+function hitSphere(eye, dir, R) {  // 視線と球（中心＝原点）の手前の交点。外れたら null
+  var b = vdot(eye, dir), cc = vdot(eye, eye) - R * R, disc = b * b - cc;
+  if (disc < 0) return null;
+  var t = -b - Math.sqrt(disc);
+  return t > 0 ? vadd(eye, vmul(dir, t)) : null;
+}
+
+function aimAt(c, S, px, py) {  // 球面: 面の点 S が画素 (px,py) の下に来るよう、球の中心まわりにカメラを回す
+  var hit = hitSphere(c.eye, pixelRay(c, camBasis(c), px, py), surfaceR());
+  if (!hit) return c;
+  var a = vnorm(hit), b = vnorm(S), axis = vcross(a, b), sn = vlen(axis), cs = vdot(a, b);
+  if (sn < 1e-9) return c;
+  var ang = Math.atan2(sn, cs); axis = vmul(axis, 1 / sn);
+  return { eye: vrot(c.eye, axis, ang), ctr: c.ctr, up: vrot(c.up, axis, ang) };
+}
+
+function zoomAt(c, factor, px, py) {  // 球面: 視距離を factor 倍（<1 で寄る）。画素 (px,py) の下の面の点はその場に留まる。面の外なら中心へ寄る
+  var R = surfaceR(), d = vlen(c.eye);
+  var d0 = homeCam ? vlen(homeCam.eye) : (cam3.initDist || d);
+  var d1 = Math.min(d0 * GLOBE_FAR, Math.max(R * (1 + GLOBE_NEAR), d * factor));
+  if (Math.abs(d1 - d) < 1e-9) return c;
+  var S = hitSphere(c.eye, pixelRay(c, camBasis(c), px, py), R);
+  var c1 = { eye: vmul(vnorm(c.eye), d1), ctr: c.ctr, up: c.up };
+  return S ? aimAt(c1, S, px, py) : c1;
+}
+
+// 慣性（3D・球面、タッチとマウス）: 離す直前 ~150ms の速度で、離した後も減衰させながら回し続ける。次の操作で止める
+function sampleMove(t, x, y) {
+  cam3.samples.push({ t: t, x: x, y: y });
+  // 直近 ~150ms、ただし描画が重くイベントが間引かれても速度が取れるよう最低3点は残す
+  while (cam3.samples.length > 3 && t - cam3.samples[0].t > 150) cam3.samples.shift();
+}
+
+function stepInertia(now) {
+  var inert = cam3.inert;
+  if (!inert) return;
+  var dt = Math.min(50, now - inert.t); inert.t = now;
+  var c = inert.cam;
+  c = rotateByPixels(c, camBasis(c), inert.wx * dt, inert.wy * dt, 1);
+  inert.cam = c; applyCam(c);
+  var decay = Math.exp(-dt / 500);  // 時定数 500ms（60fps なら約 2〜3 秒で止まる）
+  inert.wx *= decay; inert.wy *= decay;
+  if (Math.hypot(inert.wx, inert.wy) < 2e-5) { cam3.inert = null; return; }
+  requestAnimationFrame(stepInertia);
+}
+
+function startInertia(endTime) {
+  var s = cam3.samples;
+  if (!INERTIA || s.length < 2) return;
+  var a = s[0], b = s[s.length - 1], dt = b.t - a.t;
+  if (dt <= 0 || dt > 400 || endTime - b.t > 100) return;  // 止めてから離した／描画が重く速度が測れない
+  var vx = (b.x - a.x) / dt, vy = (b.y - a.y) / dt, sp = Math.hypot(vx, vy);  // px/ms
+  if (sp < 0.05) return;
+  if (sp > 2) { vx *= 2 / sp; vy *= 2 / sp; }
+  // 速度の半分から始める（全速だと最大 1 周近く回ってしまう。上限 2px/ms で約 0.6 周、1px/ms で約 1/3 周）
+  var k = 0.5 * cam3.rotK;  // 慣性も直前の回転ゲインに合わせる
+  cam3.inert = { wx: vx * k, wy: vy * k, t: performance.now(), cam: cam3.last || liveCamera() };
+  requestAnimationFrame(stepInertia);
+}
+
+function initCamera3d() {
+  if (!is3d) return;
+  var c0 = liveCamera(); cam3.initDist = vlen(vsub(c0.eye, c0.ctr));  // 読み込み時の視距離を基準
+  // 外からカメラが変えられたら（フライ・トゥ、全体に戻す、検証）自前の最新値を捨てて実機から読み直す
+  plot.on('plotly_relayout', function (ev) {
+    if (!ev || !cam3.last) return;
+    var e1 = ev['scene.camera.eye'] || (ev['scene.camera'] && ev['scene.camera'].eye);
+    if (!e1) return;
+    if (Math.abs(e1.x - cam3.last.eye.x) + Math.abs(e1.y - cam3.last.eye.y) + Math.abs(e1.z - cam3.last.eye.z) > 1e-7) cam3.last = null;
+  });
+  if (isGlobe) initMouseGlobe();
+  if (isTouch) initTouch3d();
+}
+
+function initMouseGlobe() {  // 球面のマウス: 左ドラッグ＝1:1 の回転（慣性つき）、ホイール＝ポインタの場所へ拡大縮小
+  var drag = null, canvas = null;
+  function setCursor(v) { canvas = canvas || plot.querySelector('canvas'); if (canvas) canvas.style.cursor = v; }
+  setTimeout(function () { setCursor('grab'); }, 0);
+  plot.addEventListener('dblclick', function () {  // 全体に戻る（Plotly の doubleClick:'reset' は dragmode=false では効かない）
+    if (!homeCam) return;
+    cam3.inert = null; cam3.last = null; suppressUntil = Date.now() + 700;
+    animateCamera({ 'scene.camera.eye': homeCam.eye, 'scene.camera.center': homeCam.ctr, 'scene.camera.up': homeCam.up }, 1200);
+  });
+  plot.addEventListener('mousedown', function (e) {
+    if (e.button !== 0) return;
+    camAnim = null;  // フライ・トゥ中なら止めて手の操作を優先
+    var c = camNow(); cam3.inert = null; cam3.samples = [];
+    drag = { x: e.clientX, y: e.clientY, cam: c, bs: camBasis(c), k: pixelAngle(c) };
+    setCursor('grabbing');
+  }, true);
+  document.addEventListener('mousemove', function (e) {
+    if (!drag) return;
+    if (!(e.buttons & 1)) { drag = null; setCursor('grab'); return; }  // 画面外で離した
+    sampleMove(e.timeStamp, e.clientX, e.clientY);
+    applyCam(rotateByPixels(drag.cam, drag.bs, e.clientX - drag.x, e.clientY - drag.y, drag.k));
+  });
+  document.addEventListener('mouseup', function (e) {
+    if (!drag) return;
+    drag = null; setCursor('grab');
+    startInertia(e.timeStamp);
+  });
+  plot.addEventListener('wheel', function (e) {
+    e.preventDefault(); e.stopPropagation();  // Plotly（中心へのズーム）とページのスクロールに渡さない
+    var dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1);
+    dy = Math.max(-300, Math.min(300, dy));
+    var factor = Math.exp(dy * Math.log(WHEEL_ZOOM_100PX) / 100);  // 下へ回す（deltaY>0）＝遠ざかる
+    cam3.inert = null; camAnim = null;
+    applyCam(zoomAt(camNow(), factor, e.clientX, e.clientY));
+  }, { capture: true, passive: false });
+  plot._zoomAt = function (factor, px, py) { applyCam(zoomAt(camNow(), factor, px, py)); };  // 検証用
+  plot._pixelRay = function (px, py) { var c = camNow(); return pixelRay(c, camBasis(c), px, py); };  // 検証用
+  plot._cam3 = cam3;  // 検証用
+  plot._surfacePoint = function (px, py) { var c = camNow(); return hitSphere(c.eye, pixelRay(c, camBasis(c), px, py), surfaceR()); };  // 検証用
+  plot._camToScreen = function (S) {  // 検証用: カメラ座標系の点 → 画面座標（Plotly の view・projection 行列で）
+    var sc = plot._fullLayout.scene._scene, cp = sc.glplot.cameraParams, v = cp.view, pm = cp.projection, rect = canvasRect();
+    var x = v[0] * S.x + v[4] * S.y + v[8] * S.z + v[12], y = v[1] * S.x + v[5] * S.y + v[9] * S.z + v[13];
+    var z = v[2] * S.x + v[6] * S.y + v[10] * S.z + v[14], w = v[3] * S.x + v[7] * S.y + v[11] * S.z + v[15];
+    var cx = pm[0] * x + pm[4] * y + pm[8] * z + pm[12] * w, cy = pm[1] * x + pm[5] * y + pm[9] * z + pm[13] * w;
+    var cw = pm[3] * x + pm[7] * y + pm[11] * z + pm[15] * w;
+    return [rect.left + rect.width / 2 + cx / cw * rect.width / 2, rect.top + rect.height / 2 - cy / cw * rect.height / 2];
+  };
+}
+
+function initTouch3d() {
+  var g3 = null;
+  function startGesture(touches) {
+    cam3.samples = [];
+    // 慣性で回転中は relayout が追いつかず実機の値が古いことがあるので、自前の最新カメラを使う
+    var c = camNow(), bs = camBasis(c);
+    cam3.inert = null; camAnim = null;
+    if (touches.length === 1) {
+      g3 = { mode: 'rot', x: touches[0].clientX, y: touches[0].clientY, cam: c, bs: bs, k: pixelAngle(c) };
+    } else if (touches.length === 2) {
+      var c0 = tCenter(touches);
+      g3 = { mode: 'two', d0: tDist(touches), cx: c0[0], cy: c0[1], cam: c, bs: bs,
+             // 1ピクセルあたりの空間距離（透視投影 fovy=45° で注視点距離の画面高さから換算）
+             k: 2 * vlen(vsub(c.eye, c.ctr)) * Math.tan(FOVY / 2) / Math.max(canvasRect().height, 1) };
+    } else g3 = null;
+  }
+  plot.addEventListener('touchstart', function (e) {
+    e.stopPropagation();
+    startGesture(e.touches);
+  }, { capture: true, passive: true });
+  plot.addEventListener('touchmove', function (e) {
+    e.preventDefault(); e.stopPropagation();
+    // 指の本数がジェスチャ開始時と違えば（2本→1本など）現在の指で始め直す
+    if (!g3 || (g3.mode === 'rot') !== (e.touches.length === 1)) startGesture(e.touches);
+    if (!g3) return;
+    var c = g3.cam, bs = g3.bs;
+    if (g3.mode === 'rot' && e.touches.length === 1) {
+      var dx = e.touches[0].clientX - g3.x, dy = e.touches[0].clientY - g3.y;
+      sampleMove(e.timeStamp, e.touches[0].clientX, e.touches[0].clientY);
+      applyCam(rotateByPixels(c, bs, dx, dy, g3.k));
+    } else if (g3.mode === 'two' && e.touches.length === 2) {
+      var s = Math.max(0.05, g3.d0 / tDist(e.touches));  // 指を広げる=s<1=近づく
+      var cc = tCenter(e.touches), mx = cc[0] - g3.cx, my = cc[1] - g3.cy;
+      if (isGlobe) {
+        // 開始時の指の間にあった面の点を留めたまま寄り（zoomAt）、指の間の移動分は 1:1 で回す
+        var c1 = zoomAt(c, s, g3.cx, g3.cy);
+        applyCam(rotateByPixels(c1, camBasis(c1), mx, my, pixelAngle(c1)));
+      } else {
+        // 3D は重心の移動で視点・注視点を平行移動
+        var T = vadd(vmul(bs.r, -mx * g3.k), vmul(bs.u, my * g3.k));
+        applyCam({ eye: vadd(vadd(c.ctr, vmul(vsub(c.eye, c.ctr), s)), T), ctr: vadd(c.ctr, T), up: c.up });
+      }
+    }
+  }, { capture: true, passive: false });
+  plot.addEventListener('touchend', function (e) {
+    e.stopPropagation();
+    if (e.touches.length > 0) startGesture(e.touches);  // 2本→1本: 残った指で回転を続ける
+    else {
+      if (g3 && g3.mode === 'rot') startInertia(e.timeStamp);
+      g3 = null;
+    }
+  }, { capture: true, passive: true });
+  plot.addEventListener('touchcancel', function () { g3 = null; cam3.samples = []; }, { capture: true, passive: true });
+}
+
+// ---- 拡大に応じた点の大きさ（3 ビュー共通、2026-10-22）----
+// 点は画素固定なので、寄ると間隔だけ広がって点が小さく薄く見える（ユーザ指摘）。倍率（全体表示に対する拡大率）に応じて連続的に
+// 直径を変える。Plotly.restyle は 2D 200ms・3D 550ms かかり、段階的に当てても「ズームが止まってから点が跳ねる」遅れが目立った
+// （ユーザ指摘、同日）ので、描画ライブラリの状態を直接触る:
+//  - 2D: regl-scatter2d の群ごとの size・opacity だけ update（20〜45ms。位置は再送しない）。Plotly は範囲変更のたびに
+//    scene.markerOptions で上書きするので、そちらの値も書き換えておく（Plotly の再適用でも同じ大きさが出る）。
+//  - 3D/球面: gl-scatter3d の pixelRatio（頂点シェーダの一様変数。全グリフを一様に拡大）を描く直前だけ倍率分大きくする
+//    （draw 系を包む。再送なし、数 ms）。不透明度は色に焼き込まれているので触らない。
+// 直径＝基準 × 倍率^指数（間隔ほどは大きくしない）、上限あり（下の定数）。2D の不透明度は倍率 8 で 0.85 まで。
+// 凡例の切替などで Plotly がトレースを作り直すと基準に戻るので、plotly_restyle のあとに当て直す。
+// 見かけの直径は 2D が名目どおり（2.2px）、3D/球面はグリフ描画の都合で名目 1.3〜1.4 に対し約 5.5px ある（画面の計測、2026-10-22）。
+// そのため 3D/球面は控えめに: 倍率^0.15、上限 ×1.5（見かけ約 8px）。2D は倍率^0.3、上限 5px
+var PS_EXP = is3d ? 0.15 : 0.3, PS_MAX_SCALE = is3d ? 1.5 : 5 / 2.2, PS_OPACITY_MAX = 0.85, PS_OPACITY_ZOOM = 8;
+var ps = { scale: 1, timer: null, lastLive: 0, base: null, basePR: null, dataIdx: null };
+function psBase() {
+  if (ps.base) return ps.base;
+  ps.dataIdx = M.traces.map(function (t, i) { return t.k === 'd' ? i : -1; }).filter(function (i) { return i >= 0; });
+  var m = plot.data[ps.dataIdx[0]].marker;
+  ps.base = { size: m.size, opacity: m.opacity };
+  return ps.base;
+}
+function zoomFactor() {  // 全体表示の幅 ÷ 現在の幅（3D・球面は面／注視点までの視距離の比）。1 未満は 1
+  var z;
+  if (!is3d) {
+    var xr = plot._fullLayout.xaxis.range;
+    z = homeRange ? (homeRange.x[1] - homeRange.x[0]) / Math.max(xr[1] - xr[0], 1e-9) : 1;
+  } else {
+    var c = camNow(), d = vlen(vsub(c.eye, c.ctr)), d0 = homeCam ? vlen(vsub(homeCam.eye, homeCam.ctr)) : d, R = surfaceR();
+    z = Math.max(d0 - R, 1e-6) / Math.max(d - R, 1e-6);
+  }
+  return Math.max(1, z);
+}
+function pointScaleFor(z) { return Math.min(PS_MAX_SCALE, Math.pow(z, PS_EXP)); }
+function pointOpacityFor(z) {
+  var b = psBase().opacity;
+  return +(b + (PS_OPACITY_MAX - b) * Math.min(1, Math.log(z) / Math.log(PS_OPACITY_ZOOM))).toFixed(3);
+}
+function pointSizeApply(force) {
+  var z = zoomFactor(), sc = pointScaleFor(z);
+  if (!force && Math.abs(sc - ps.scale) < 0.02 * ps.scale) return;  // 2% 未満の変化は描き直さない
+  ps.scale = sc;
+  var b = psBase(), size = +(b.size * sc).toFixed(2);
+  if (!is3d) {
+    var scene = plot._fullLayout._plots && plot._fullLayout._plots.xy && plot._fullLayout._plots.xy._scene;
+    if (!scene || !scene.scatter2d || !scene.markerOptions) return;
+    var op = pointOpacityFor(z), upd = scene.markerOptions.map(function () { return {}; });
+    ps.dataIdx.forEach(function (i) {
+      var o = scene.markerOptions[i]; if (!o) return;
+      o.size = size; o.opacity = op;  // Plotly の再適用（範囲変更のたび）でも同じ値が出るように
+      upd[i] = { size: size, opacity: op };
+    });
+    scene.scatter2d.update(upd);
+    scene.draw();
+  } else {
+    var sc3 = plot._fullLayout.scene && plot._fullLayout.scene._scene, g = sc3 && sc3.glplot;
+    if (!g) return;
+    if (ps.basePR === null) ps.basePR = g.pixelRatio || 1;
+    // gl-plot3d は毎フレーム各オブジェクトの pixelRatio を自分の値で上書きしてから draw を呼ぶので、値を置くだけでは効かない。
+    // 点のオブジェクトの draw 系を包み、描く直前だけ pixelRatio を倍率分だけ大きくする（終わったら戻す）
+    g.objects.forEach(function (ob) {
+      if (ob.pointCount === undefined || ob._psWrapped) return;
+      ob._psWrapped = true;
+      ['draw', 'drawTransparent', 'drawPick'].forEach(function (k) {
+        var f = ob[k]; if (typeof f !== 'function') return;
+        ob[k] = function () { var pr0 = this.pixelRatio; this.pixelRatio = pr0 * ps.scale; var r = f.apply(this, arguments); this.pixelRatio = pr0; return r; };
+      });
+    });
+    if (force !== 'nodraw') g.redraw();
+  }
+}
+function pointSizeSchedule() {  // 連続する relayout（ホイール・07_perf の連打）の最後だけに当てる
+  clearTimeout(ps.timer); ps.timer = setTimeout(function () { pointSizeApply(); }, 120);
+}
+function initPointSize() {
+  plot.on('plotly_relayout', pointSizeSchedule);
+  plot.on('plotly_relayouting', function () {  // 2D のピンチ・ドラッグ中（範囲確定前）は 150ms おきに
+    var now = performance.now();
+    if (now - ps.lastLive < 150) return;
+    ps.lastLive = now; pointSizeApply();
+  });
+  plot.on('plotly_restyle', function () { ps.scale = 1; pointSizeSchedule(); });  // トレースが作り直され基準に戻る → 当て直す
+  plot._dbgPointSize = function () {  // 検証用
+    var r = { zoom: +zoomFactor().toFixed(2), scale: +ps.scale.toFixed(3), size: +(psBase().size * ps.scale).toFixed(2), base: psBase() };
+    if (!is3d) { var g2 = plot._fullLayout._plots.xy._scene.scatter2d.groups[ps.dataIdx[0]]; r.applied = { size: g2.size, opacity: g2.opacity }; }
+    else { var g3 = plot._fullLayout.scene._scene.glplot, pts = g3.objects.filter(function (o) { return o.pointCount !== undefined; }); r.applied = { pixelRatio: (ps.basePR || g3.pixelRatio) * ps.scale, basePR: ps.basePR || g3.pixelRatio, wrapped: pts.filter(function (o) { return o._psWrapped; }).length, n: pts.length }; }
+    return r;
+  };
+}
+
+// ---- 地名（2D と球面。3D には付けない） ----
+// 密度の峰ごとに山域を切り（scripts/compute_placenames*.py）、山域の課題の研究概要を LLM が読んで付けた名前を峰の位置に置く
+// （scripts/name_places_llm.py。無い所はキーワードから作った 2 語）。build_web_map.py が manifest の placenames に同梱する。
+// 公式区分は使わない。2D は全体表示では出さず、拡大に応じて粗い階層→細かい階層を出す。
+// SVG の重ね描き（なげなわと同じ流儀、pointer-events なし）なので点の操作は素通しで、地図を動かすと追随する。
+var pnSvg, pnOn, pnLevel, pnShown, pnRaf, pnHomeGap, pnSig, pnBtn, pnCheck;
+// 階層ごとの表示開始倍率（全体表示の幅 ÷ 現在の幅）。粗い階層はオンなら全体表示でも出す（既定オフになった 2026-09-18 に、
+// ボタンを押した直後に何も起きないのを避けるため 1.5 → 1.0）。細かい階層は 3 倍から。狭幅は 1.25 倍厳しく
+var PN_ZOOM = [1.0, 3.0];
+// 球面: 既定の距離で粗い階層を出し、近づいたら（球面までの距離が既定の 1/PN_ZOOM_GLOBE 以下）細かい階層に切り替える。
+// 縁に近い地名は斜めに見えて点も詰まるので、正面度（視線とのなす角の余弦）が PN_FACING 未満は出さず、境目は薄くする
+var PN_ZOOM_GLOBE = 1.5, PN_FACING = 0.6;
+// 球面は点が詰まって見えるので地名を少なめに: 地名どうしの余白を広く取り、画面に出す数に上限（階層ごと。狭幅は 7 割）。ユーザ「文字が多い」2026-09-17
+var PN_GLOBE_MAX = [7, 14], PN_GLOBE_PAD = [26, 14];
+function pnTextWidth(s, fs) {  // 文字幅の見積もり（全角＝fs、半角＝0.58fs）
+  var w = 0;
+  for (var i = 0; i < s.length; i++) w += s.charCodeAt(i) > 0x2e7f ? fs : fs * 0.58;
+  return w;
+}
+function placenamesRenderGlobe() {
+  var P = pnOn ? proj3dSetup() : null;
+  if (!P || !P.E) { pnSvg.style.display = 'none'; pnLevel = -1; pnShown = 0; return; }
+  var E = P.E, gap = Math.sqrt(E[0] * E[0] + E[1] * E[1] + E[2] * E[2]) - P.ds[0];  // 視点から球面までの距離
+  if (!pnHomeGap) pnHomeGap = gap;
+  var levels = M.placenames.levels, lv = (pnHomeGap / gap >= PN_ZOOM_GLOBE && levels.length > 1) ? 1 : 0;
+  var r0 = plot.getBoundingClientRect();
+  var x0 = P.ox - P.hw - r0.left, y0 = P.oy - P.hh - r0.top, x1 = x0 + 2 * P.hw, y1 = y0 + 2 * P.hh;
+  var places = levels[lv].places.slice().sort(function (a, b) { return b.n - a.n; });
+  var nMax = places[0].n, base = (lv === 0 ? 12 : 11) - (narrow ? 1 : 0);  // 球面は 2D より一回り小さく（ユーザ 2026-09-17）
+  var boxes = [], html = '', shown = 0, cap = Math.round(PN_GLOBE_MAX[lv] * (narrow ? 0.7 : 1));
+  for (var k = 0; k < places.length && shown < cap; k++) {
+    var p = places[k], q = projectXYZ(p.x, p.y, p.z, P);
+    if (!q || q[2] < PN_FACING) continue;
+    var px = q[0] - r0.left, py = q[1] - r0.top;
+    var fs = base + 2 * Math.sqrt(p.n / nMax), w = 0;
+    for (var j = 0; j < p.w.length; j++) w = Math.max(w, pnTextWidth(p.w[j], fs));
+    var h = fs * 1.25 * p.w.length;
+    var bx0 = px - w / 2 - PN_GLOBE_PAD[0], by0 = py - h / 2 - PN_GLOBE_PAD[1], bx1 = px + w / 2 + PN_GLOBE_PAD[0], by1 = py + h / 2 + PN_GLOBE_PAD[1], hit = false;
+    if (bx0 < x0 || bx1 > x1 || by0 < y0 || by1 > y1) continue;
+    for (var b = 0; b < boxes.length; b++) {
+      var bb = boxes[b];
+      if (bx0 < bb[2] && bx1 > bb[0] && by0 < bb[3] && by1 > bb[1]) { hit = true; break; }
+    }
+    if (hit) continue;
+    boxes.push([bx0, by0, bx1, by1]);
+    shown++;
+    var op = Math.min(1, (q[2] - PN_FACING) / 0.12), top = py - (p.w.length - 1) * fs * 1.25 / 2;
+    html += '<text x="' + px.toFixed(1) + '" y="' + top.toFixed(1) + '" font-size="' + fs.toFixed(1) + '"' +
+      (lv === 0 ? ' font-weight="500"' : '') + (op < 1 ? ' opacity="' + op.toFixed(2) + '"' : '') + '>';
+    for (var m = 0; m < p.w.length; m++) {
+      html += '<tspan x="' + px.toFixed(1) + '"' + (m ? ' dy="' + (fs * 1.25).toFixed(1) + '"' : '') + '>' + esc(p.w[m]) + '</tspan>';
+    }
+    html += '</text>';
+  }
+  pnSvg.innerHTML = html;
+  pnSvg.style.display = 'block';
+  pnLevel = lv; pnShown = shown;
+}
+// 球面はカメラの更新が描画ループ側で遅れ、慣性やフライ・トゥでも動き続けるので、毎フレーム投影行列の変化を見て描き直す
+// （変化がなければ何もしない。行列の積 1 回なので軽い）
+function placenamesWatchGlobe() {
+  requestAnimationFrame(placenamesWatchGlobe);
+  if (!pnSvg || !pnOn || document.hidden) return;
+  var P = proj3dSetup(); if (!P) return;
+  var sig = P.m[0].toFixed(4) + ',' + P.m[5].toFixed(4) + ',' + P.m[8].toFixed(4) + ',' + P.m[9].toFixed(4) + ',' + P.m[14].toFixed(3) + ',' + P.hw + ',' + P.hh;
+  if (sig === pnSig) return;
+  pnSig = sig;
+  placenamesRenderGlobe();
+}
+function placenamesRender() {
+  if (!pnSvg) return;
+  var b = pnButton(); if (b && b.classList.contains('active') !== pnOn) b.classList.toggle('active', pnOn);
+  if (isGlobe) { pnSig = null; placenamesRenderGlobe(); return; }
+  var fl = plot._fullLayout, xa = fl.xaxis, ya = fl.yaxis;
+  if (!pnOn || !xa || !ya || !homeRange || !xa._length) { pnSvg.style.display = 'none'; pnLevel = -1; pnShown = 0; return; }
+  var xr = xa.range, yr = ya.range, sz = fl._size;
+  var z = (homeRange.x[1] - homeRange.x[0]) / (xr[1] - xr[0]);
+  var levels = M.placenames.levels, lv = -1;
+  for (var i = 0; i < levels.length; i++) if (z >= (i === 0 ? PN_ZOOM[0] : PN_ZOOM[i] * (narrow ? 1.25 : 1))) lv = i;
+  if (lv < 0) { pnSvg.style.display = 'none'; pnLevel = -1; pnShown = 0; return; }
+  var sx = sz.w / (xr[1] - xr[0]), sy = sz.h / (yr[1] - yr[0]);
+  var places = levels[lv].places.slice().sort(function (a, b) { return b.n - a.n; });
+  var nMax = places[0].n, base = (lv === 0 ? 14 : 12) - (narrow ? 1 : 0);
+  var boxes = [], html = '', shown = 0;
+  var x0 = sz.l, y0 = sz.t, x1 = sz.l + sz.w, y1 = sz.t + sz.h;  // 描画領域（軸の内側）。凡例やツールバーには掛けない
+  for (var k = 0; k < places.length; k++) {
+    var p = places[k];
+    var px = sz.l + (p.x - xr[0]) * sx, py = sz.t + (yr[1] - p.y) * sy;
+    if (px < x0 || px > x1 || py < y0 || py > y1) continue;
+    var fs = base + 3 * Math.sqrt(p.n / nMax);
+    var w = 0;
+    for (var j = 0; j < p.w.length; j++) w = Math.max(w, pnTextWidth(p.w[j], fs));
+    var h = fs * 1.25 * p.w.length;
+    var bx0 = px - w / 2 - 6, by0 = py - h / 2 - 3, bx1 = px + w / 2 + 6, by1 = py + h / 2 + 3, hit = false;
+    if (bx0 < x0 || bx1 > x1 || by0 < y0 || by1 > y1) continue;  // 端で切れる地名は出さない
+    for (var b = 0; b < boxes.length; b++) {
+      var q = boxes[b];
+      if (bx0 < q[2] && bx1 > q[0] && by0 < q[3] && by1 > q[1]) { hit = true; break; }
+    }
+    if (hit) continue;  // 件数の多い峰を優先し、重なる地名は省く
+    boxes.push([bx0, by0, bx1, by1]);
+    shown++;
+    var top = py - (p.w.length - 1) * fs * 1.25 / 2;
+    html += '<text x="' + px.toFixed(1) + '" y="' + top.toFixed(1) + '" font-size="' + fs.toFixed(1) + '"' +
+      (lv === 0 ? ' font-weight="500"' : '') + '>';
+    for (var m = 0; m < p.w.length; m++) {
+      html += '<tspan x="' + px.toFixed(1) + '"' + (m ? ' dy="' + (fs * 1.25).toFixed(1) + '"' : '') + '>' + esc(p.w[m]) + '</tspan>';
+    }
+    html += '</text>';
+  }
+  pnSvg.innerHTML = html;
+  pnSvg.style.display = 'block';
+  pnLevel = lv; pnShown = shown;
+}
+function placenamesSchedule() {
+  if (pnRaf) return;
+  pnRaf = requestAnimationFrame(function () { pnRaf = 0; placenamesRender(); });
+}
+function initPlacenames() {
+  pnSvg = null; pnOn = false; pnLevel = -1; pnShown = 0; pnRaf = 0; pnHomeGap = 0; pnSig = null;
+  plot._dbgPlacenames = function () { return { on: pnOn, level: pnLevel, shown: pnShown, svg: !!pnSvg }; };  // 検証用
+  if (!M.placenames || (is3d && !isGlobe)) return;  // 3D は奥行きで地名が重なり、どの塊を指すか分からなくなるので付けない
+  try { pnOn = localStorage.getItem('ka-placenames') === '1'; } catch (_) { pnOn = false; }  // 既定オフ（端末に記憶した人だけオン）
+  pnSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  pnSvg.setAttribute('id', 'ka-placenames');
+  pnSvg.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;z-index:4;display:none;pointer-events:none;' +
+    'font-family:-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif;fill:' + SUB + ';text-anchor:middle;' +
+    'dominant-baseline:middle;paint-order:stroke;stroke:#fcfcfb;stroke-width:3.5px;stroke-linejoin:round;opacity:0.9';  // 文字は黒でなくグレー（ユーザ「文字が強い」2026-09-17）
+  plot.style.position = 'relative';
+  plot.appendChild(pnSvg);
+  if (isGlobe) placenamesWatchGlobe();
+  else {
+    plot.on('plotly_relayouting', placenamesSchedule);
+    plot.on('plotly_relayout', placenamesSchedule);
+  }
+  window.addEventListener('resize', function () { setTimeout(placenamesRender, 150); });
+  // 切替はツールバーの「地名」ボタン（点灯＝表示中）と、「操作」（狭幅は羅針盤メニューの「操作の説明」）先頭のチェック。設定は端末に記憶
+  var help = document.getElementById('ka-help-body');
+  if (help) {
+    var row = document.createElement('div');
+    row.style.cssText = 'padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid ' + LINE + ';white-space:normal;max-width:600px';  // 長い説明は折り返す（英語版で幅超過）
+    row.innerHTML = '<label style="cursor:pointer"><input type="checkbox" id="ka-pn-toggle"' + (pnOn ? ' checked' : '') +
+      ' style="vertical-align:-2px"> Show place names (' + (isGlobe ? 'names an AI gave to each dense spot after reading the abstracts around it; finer names appear as you move closer'
+        : 'names an AI gave to each dense spot after reading the abstracts around it; finer names appear as you zoom in') +
+      '. The toolbar button toggles them too)</label>';
+    help.insertBefore(row, help.firstChild);
+    pnCheck = document.getElementById('ka-pn-toggle');
+    pnCheck.addEventListener('change', function (e) { setPlacenames(!!e.target.checked); });
+  }
+  // Plotly は click の直後に updateActiveButton で active を外す（attr のない自前ボタンは常に非点灯扱い）ので、一拍置いて上書きする
+  window.kaTogglePlacenames = function () { setPlacenames(!pnOn); setTimeout(function () { var b = pnButton(); if (b) b.classList.toggle('active', pnOn); }, 0); };
+  setPlacenames(pnOn, true);
+  placenamesHint();
+}
+// ツールバーのボタンは Plotly が relayout や resize で作り直すことがあるので、参照を持たず毎回探す
+function pnButton() { return plot.querySelector('.modebar-btn[data-title="Place names (toggle)"]'); }
+function setPlacenames(on, silent) {
+  pnOn = !!on;
+  pnBtn = pnButton();
+  if (pnBtn) pnBtn.classList.toggle('active', pnOn);
+  if (pnCheck) pnCheck.checked = pnOn;
+  if (!silent) { try { localStorage.setItem('ka-placenames', pnOn ? '1' : '0'); } catch (_) {} }
+  var h = document.getElementById('ka-pn-hint'); if (h && pnOn) h.remove();
+  placenamesRender();
+}
+// 初回だけ、ボタンの下に小さな案内を出す（既定オフだとスイッチに気づかれないため。閉じるか 30 秒で消え、以後は出さない）
+function placenamesHint() {
+  var seen = false;
+  try { seen = !!localStorage.getItem('ka-pn-hint'); } catch (_) {}
+  pnBtn = pnButton();
+  if (seen || pnOn || !pnBtn) return;
+  try { localStorage.setItem('ka-pn-hint', '1'); } catch (_) {}
+  var r = pnBtn.getBoundingClientRect();
+  var h = document.createElement('div');
+  h.id = 'ka-pn-hint';
+  h.style.cssText = 'position:fixed;z-index:1001;top:' + Math.round(r.bottom + 8) + 'px;right:' + Math.max(8, Math.round(window.innerWidth - r.right - 6)) + 'px;' +
+    'padding:7px 10px 7px 12px;font:12.5px -apple-system,sans-serif;color:' + INK + ';' + PANEL + 'cursor:pointer;white-space:nowrap';
+  h.innerHTML = '<span style="position:absolute;top:-6px;right:14px;width:10px;height:10px;background:#fcfcfb;border-left:1px solid ' + LINE + ';border-top:1px solid ' + LINE + ';transform:rotate(45deg)"></span>' +
+    'Place names available <span style="color:' + MUTED + ';margin-left:8px">×</span>';
+  h.addEventListener('click', function (e) {
+    var closeOnly = e.target.tagName === 'SPAN' && e.target.textContent === '×';
+    h.remove();
+    if (!closeOnly) setPlacenames(true);
+  });
+  document.body.appendChild(h);
+  setTimeout(function () { if (h.parentNode) h.remove(); }, 30000);  // 詳細データの読み込み中に出るので、読み終えてからも十分残す
+}
+
+function setupUI() {
+  initHome();
+  initHeader();
+  initColorLegend();
+  initPointDetail();
+  initSelection();
+  initTap2d();
+  initSearch();
+  initCategoryFilter();
+  initLasso();
+  initPlacenames();
+  initSheets();
+  initPinch2d();
+  initCamera3d();
+  initPointSize();
+}
+  // setupUI
+</script>
+</body>
+</html>

@@ -31,7 +31,7 @@ uv run python scripts/build_web_map.py data/processed/umapsphere_nn15_md0.0_sp0.
 点の色は既定で内容由来の連続色（`POINT_COLOR=text`。方法は [method.md](method.md) §8.2）。`POINT_COLOR=dai` で従来の大区分
 単色に戻せる（比較用）。第 2 引数で出力先を変えられる（実験用。`docs/` 以外に出すと共有シャードと sw.js もその親に出る）。
 
-入口 `docs/index.html` は手書き。背景の点群画像は `scripts/make_hero.py`、アイコン（favicon／PWA／apple-touch）は
+英語版（`docs/en/`）も同じ実行で出る（§11）。入口 `docs/index.html` は手書き。背景の点群画像は `scripts/make_hero.py`、アイコン（favicon／PWA／apple-touch）は
 `scripts/make_icon.py`、SNS プレビュー画像は `scripts/make_ogp.py` で生成する。検索エンジン・AI 向けに JSON-LD、
 `robots.txt`、`sitemap.xml`、`llms.txt` を置く。
 
@@ -209,3 +209,30 @@ UI 変更は **ヘッドレス Chrome（puppeteer-core）で回帰確認**して
 - **転送量**：GitHub Pages の目安 100GB/月に対し 1 閲覧 20MB なので月 5,000 閲覧程度が上限。
 - iOS はホーム画面に追加していないサイトの保存領域を 7 日間未使用で消すことがある（PWA として追加すれば残る）。
 - SNS のプレビュー画像は URL ごとに変えられない（静的サイト）。課題の URL でもカードは共通の画像とサイト名になる。
+
+## 11. 英語版（`docs/en/`、2026-12-03）
+
+英語版は**同じデータ・同じテンプレートで UI 文言だけを置き換えた**もの。学術的な内容（課題名・キーワード・凡例の特徴語・
+キーワード地名）は訳さず日本語のまま（ユーザ決定。公式英題の表示や機械翻訳は今回は見送り）。訳すのは UI、種目名、
+大区分の通称、LLM が付けた地名の英語名（`placenames_llm_*.json` の `name_en`）、題・OGP。
+
+- 生成: `build_web_map.py` が各ビューで `docs/<view>/index.html`（ja）と `docs/en/<view>/index.html`（en）を出す
+  （`SITE_LANGS=ja` で日本語だけ）。`points.bin`・共有シャード・`sw.js`・アイコンは日本語側のものを `../../` で参照するので、
+  増えるのは HTML だけ（約 180 KB × 3）。実験用の第 2 引数（出力先）を使うときは日本語だけ。
+- 辞書: `scripts/web/i18n_en.json`。`ui` はテンプレートの日本語の文字列リテラル全体 → 英語（JS の `'…'`・`"…"` と HTML の
+  `>…<` の 3 形を置換）。**テンプレートの文言を変えたら辞書も直す**: 辞書の項目が 1 つも当たらない、または置換後にコメント以外に
+  日本語が残ると生成が失敗する（`i18n-ok` と書いた行は例外。言語切替の「日本語」など）。英語に `'` は使わない（JS 文字列の中にも
+  現れるため）。`cats` は種目名の短い形（`cats_official` は KAKEN の公式英語名、参考）、`dai_gloss` は大区分の通称。
+- manifest: `lang`、`alt`（相手側の言語の同じビューへの相対 URL）、`daiNames`（なげなわ集計で大区分の表示名に使う）を持つ。
+  en では `cats`・`catOrder`・`traces[].cat`・`traces[].label`・`title`・`sub`・`placenames` を訳す。**`cats` の並び（シャードの種目
+  idx）と `traces[].dai` は変えない。**
+- 切替: 羅針盤メニュー末尾と入口ページ右上の「JP / EN」（現在の言語を太字、相手側がリンク。控えめに、目立つ案内は出さない:
+  ユーザ 2026-12-03）。相手側の同じビューへ移り、`?award=` などの検索文字列を引き継ぐ。押すと localStorage の `ka-lang` に記憶し、
+  **入口ページだけ**次回その言語へ `location.replace` する（地図への直リンクは移さない。ブラウザ言語による強制的な振り分けもしない）。
+- 英語の入口の見出しは日本語「科研費 学術地図」のまま（上に KAKEN-ATLAS、下に英語の説明があるため）。日本語フォントの無い環境で
+  豆腐にならないよう、`scripts/make_title_svg.py` でヒラギノ角ゴシック W6 の輪郭を SVG にして埋め込む（8 KB。aria-label と隠しテキストで
+  文字列は残す）。
+- 検索エンジン: 各ページに `hreflang`（ja・en・x-default=ja）、`lang` 属性、`og:locale`。`sitemap.xml` と `llms.txt` に英語版の URL。
+  OGP 画像は共通。
+- 検証: `tests/web/tests/13_english.js`（英語の 3 ビューの読み込み、UI に日本語が残っていない、地名が英語、言語リンクと記憶、
+  入口の切替と自動移動、見出しの SVG）。英語版を見たときの既知の制約: 検索語は日本語（課題名・キーワードが日本語のため。入口ページに明記）。

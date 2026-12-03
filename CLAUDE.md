@@ -94,6 +94,9 @@
   SNS プレビュー画像 `docs/ogp.png`（1200×630）は `scripts/make_ogp.py`。og/twitter メタは入口と地図テンプレの両方にある。
 - `docs/sw.js`（Service Worker）と `docs/shards/`（3 ビュー共有の詳細データ、課題番号順）は `build_web_map.py` の生成物。
   **手で編集しない**。データを更新したら 3 ビューすべてを再生成してから commit（sw.js のデータ版が最後の生成で確定する）。
+- **英語版サイト `docs/en/`（2026-12-03）**: `build_web_map.py` が日本語と同時に生成（UI 文言だけ `scripts/web/i18n_en.json` で置換。課題名・
+  キーワード・凡例の特徴語は訳さない）。**テンプレートの日本語の文言を変えたら辞書も直す**（当たらない項目や訳し漏れがあると生成が失敗する）。
+  英語の文言に `'` を使わない。詳細は `doc/web.md` §11。
 - `reports/` は **git 管理外**（実験ノート扱い。公開物として文脈を整えるまでローカル）。
 - `reports/handoff/` は Claude Science での検討結果（git 管理外）。関連する実装の前に該当ノートを読む（入口は最新の `*_overview_for_claude_code.md`）。
 - **キーワード地名（2026-09-17、2D と球面。3D には付けない）**: 球面は `scripts/compute_placenames_sphere.py` → `placenames_sphere.json`（フィボナッチ格子、

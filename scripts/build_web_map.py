@@ -18,14 +18,18 @@ HTML/CSS/JS の本体は scripts/web/index.template.html、Service Worker は sc
     uv run python scripts/build_web_map.py data/processed/umap2d_nn15_md0.1.parquet
     uv run python scripts/build_web_map.py data/processed/umap3d_nn15_md0.1.parquet
     uv run python scripts/build_web_map.py <parquet> <出力先>   # 比較実験用（既定は docs/ 以下）
-出力: docs/map2d/ または docs/map3d/（index.html + points.bin）と docs/shards/（3 ビュー共有・どのビューを生成しても同一内容）
+出力: docs/map2d/ または docs/map3d/（index.html + points.bin）と docs/shards/（3 ビュー共有・どのビューを生成しても同一内容）。
+英語版 docs/en/<view>/index.html も同時に出す（SITE_LANGS=ja で日本語だけ）。英語版は同じテンプレートから UI 文言だけを
+scripts/web/i18n_en.json で置き換えたもので、points.bin とシャードは日本語版のものを参照する（課題名・キーワードは訳さない。2026-12-03）。
 """
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -60,6 +64,11 @@ POINT_COLOR = os.environ.get("POINT_COLOR", "text")
 TEXTCOLOR_PARQUET = Path(os.environ.get("TEXTCOLOR_PARQUET", "data/processed/textcolor_d.parquet"))
 TEXTCOLOR_LEGEND = TEXTCOLOR_PARQUET.with_name("textcolor_legend.json")
 PLOTLY_CDN = "https://cdn.plot.ly/plotly-2.35.2.min.js"
+SITE_URL = "https://rma-lab.github.io/kaken-atlas/"
+# 言語。ja は docs/<view>/、en は docs/en/<view>/（points.bin とシャードは ja 側を参照、HTML だけ別）。2026-12-03
+SITE_LANGS = [s for s in os.environ.get("SITE_LANGS", "ja,en").split(",") if s]
+PLACENAME_MAX_LINE_EN = 16  # 英語の地名の 1 行の文字数の目安。超えたら中央に近い空白で 2 行に折る
+JP_RE = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")
 
 
 def dai_color(dai: str) -> str:
@@ -67,8 +76,9 @@ def dai_color(dai: str) -> str:
     return DAI_COLORS.get(dai, "#cfcec7" if dai == "区分なし" else "#b9b8b0")
 
 
-def dai_label(dai: str) -> str:
-    return f"{dai}〈{DAI_GLOSS[dai]}〉" if dai in DAI_GLOSS else dai
+def dai_label(dai: str, lang: str = "ja") -> str:
+    gloss = DAI_GLOSS if lang == "ja" else I18N["dai_gloss"]
+    return f"{dai}〈{gloss[dai]}〉" if dai in DAI_COLORS else (dai if lang == "ja" else gloss[dai])
 
 
 def build_order(df: pl.DataFrame, parts: int = 1, merge_categories: bool = False) -> tuple[pl.DataFrame, list[dict]]:
@@ -255,23 +265,34 @@ def split_placename(name: str) -> list[str]:
     return [name[:c], name[c:]]
 
 
-def load_llm_names(map_kind: str, n_levels: int) -> list[dict[int, str]]:
-    """階層ごとの {山域 id: LLM の地名}。失敗（ERROR/WARN）や未生成は含めない（呼び出し側でキーワード地名に代替）。"""
-    out: list[dict[int, str]] = []
+def load_llm_names(map_kind: str, n_levels: int) -> list[dict[int, dict[str, str]]]:
+    """階層ごとの {山域 id: {"ja": 日本語の地名, "en": 英語の地名}}。失敗（ERROR/WARN）や未生成は含めない
+    （呼び出し側でキーワード地名に代替）。英語名が無い所は日本語名を使う。"""
+    out: list[dict[int, dict[str, str]]] = []
     for lv in range(n_levels):
         f = Path(f"data/processed/placenames_llm_{map_kind}_L{lv}.json")
-        names: dict[int, str] = {}
+        names: dict[int, dict[str, str]] = {}
         if f.exists():
             for r in json.loads(f.read_text(encoding="utf-8"))["places"]:
                 if r.get("name_ja") and not r["rationale"].startswith(("ERROR", "WARN")):
-                    names[r["id"]] = r["name_ja"]
+                    names[r["id"]] = {"ja": r["name_ja"], "en": r.get("name_en") or r["name_ja"]}
         out.append(names)
     return out
 
 
-def load_placenames(is_3d: bool, is_globe: bool) -> dict | None:
+def split_placename_en(name: str) -> list[str]:
+    """英語の地名を 1〜2 行へ。長いときは中央に近い空白で折る。"""
+    if len(name) <= PLACENAME_MAX_LINE_EN or " " not in name:
+        return [name]
+    cuts = [i for i, ch in enumerate(name) if ch == " "]
+    c = min(cuts, key=lambda i: abs(i - len(name) / 2))
+    return [name[:c], name[c + 1:]]
+
+
+def load_placenames(is_3d: bool, is_globe: bool, lang: str = "ja") -> dict | None:
     """地名を manifest 用に間引く（2D と球面。峰の座標・件数・表示する行だけ）。
-    既定は LLM の地名（無い所はキーワード地名）。3D は奥行きで地名が重なり、どの塊を指すか分からなくなるので付けない。"""
+    既定は LLM の地名（無い所はキーワード地名）。3D は奥行きで地名が重なり、どの塊を指すか分からなくなるので付けない。
+    lang="en" は LLM の英語名（キーワード地名の代替はどちらの言語でも日本語のキーワード）。"""
     src = PLACENAMES_SPHERE_JSON if is_globe else PLACENAMES_JSON
     if not PLACENAMES or (is_3d and not is_globe) or not src.exists():
         return None
@@ -284,24 +305,102 @@ def load_placenames(is_3d: bool, is_globe: bool) -> dict | None:
         for p in lv["places"]:
             name = llm[li].get(p["id"]) if llm else None
             n_all += 1; n_llm += name is not None
-            places.append(dict({k: p[k] for k in keys}, n=p["n"], w=split_placename(name) if name else p["words"]))
+            if name:
+                w = split_placename_en(name["en"]) if lang == "en" else split_placename(name["ja"])
+            else:
+                w = p["words"]
+            places.append(dict({k: p[k] for k in keys}, n=p["n"], w=w))
         levels.append(dict(sigma=lv["sigma"], places=places))
-    print(f"地名: {'LLM' if llm else 'キーワード'} {n_llm}/{n_all} か所（残りはキーワード地名）")
+    print(f"地名({lang}): {'LLM' if llm else 'キーワード'} {n_llm}/{n_all} か所（残りはキーワード地名）")
     return dict(levels=levels, source="llm" if llm else "keywords")
 
 
-def render_html(manifest: dict, out_dir: Path, is_3d: bool, is_globe: bool) -> None:
+def view_kind(is_3d: bool, is_globe: bool) -> str:
+    return "globe" if is_globe else ("3D" if is_3d else "2D")
+
+
+def localize_manifest(manifest: dict, lang: str, view: str, is_3d: bool, is_globe: bool) -> dict:
+    """manifest の表示用の値を言語ごとに作る。鍵になる値（traces[].dai、cats の並び＝シャードの種目 idx）は変えない。
+    cats・catOrder・traces[].cat は同じ対応で揃えて訳す（JS は cats と trace.meta を名前で照合する）。"""
+    m = copy.deepcopy(manifest)
+    kind = view_kind(is_3d, is_globe)
+    m["lang"] = lang
+    m["alt"] = f"../../{view}/" if lang == "en" else f"../en/{view}/"  # 相手側の言語の同じビュー（相対）
+    m["daiNames"] = {d: dai_label(d, lang) if d not in DAI_COLORS else d for d in ["区分なし", "複数", *DAI_COLORS.keys()]}
+    if lang == "ja":
+        return m
+    cats_en = I18N["cats"]
+    missing = [c for c in [*m["cats"], *m["catOrder"]] if c not in cats_en]
+    assert not missing, f"i18n_en.json の cats に無い種目: {missing}"
+    m["cats"] = [cats_en[c] for c in m["cats"]]
+    m["catOrder"] = [cats_en[c] for c in m["catOrder"]]
+    for tr in m["traces"]:
+        tr["label"] = dai_label(tr["dai"], "en")
+        if tr.get("cat"):
+            tr["cat"] = cats_en[tr["cat"]]
+    m["title"] = I18N["title"][kind]
+    m["sub"] = I18N["sub"].format(y0=2019, y1=2025, n=f"{m['n']:,}")
+    pn = load_placenames(is_3d, is_globe, "en")
+    if pn:
+        m["placenames"] = pn
+    return m
+
+
+def translate_template(template: str) -> str:
+    """英語版のテンプレート: i18n_en.json の ui（日本語の文字列リテラル全体 → 英語）で置換する。
+    JS の '…'・"…" と HTML の >…< の 3 つの形を見る。辞書の項目が 1 つも当たらなければテンプレートが変わったとみなして失敗、
+    置換後にコメント以外に日本語が残っていても失敗する（訳し漏れの検出。`i18n-ok` と書いた行は除く）。"""
+    ui = I18N["ui"]
+    t = template
+    unused = []
+    for ja, en in sorted(ui.items(), key=lambda kv: -len(kv[0])):
+        hits = 0
+        for pre, post in (("'", "'"), ('"', '"'), (">", "<")):
+            n = t.count(pre + ja + post)
+            if n:
+                t = t.replace(pre + ja + post, pre + en + post)
+                hits += n
+        if not hits:
+            unused.append(ja)
+    assert not unused, f"i18n_en.json の ui でテンプレートに当たらない項目（文言が変わった？）: {unused}"
+    t = re.sub(r"(<noscript><p[^>]*>)[\s\S]*?(</p></noscript>)", lambda m: m.group(1) + I18N["noscript"] + m.group(2), t, count=1)
+    # 訳し漏れの検査: コメント（/* */、行末の //）を除いて日本語を探す
+    body = re.sub(r"/\*[\s\S]*?\*/", "", t)
+    left = [ln.strip() for ln in body.split("\n")
+            if JP_RE.search(re.sub(r"(^|\s)//.*$", "", ln)) and "i18n-ok" not in ln]
+    assert not left, "英語版テンプレートに日本語が残っている（i18n_en.json に追加する）:\n  " + "\n  ".join(ln[:120] for ln in left[:12])
+    return t
+
+
+def render_html(manifest: dict, out_dir: Path, is_3d: bool, is_globe: bool, lang: str = "ja", view: str | None = None) -> None:
+    """index.html を書く。lang="en" は docs/en/<view>/ に出し、共有物（sw.js・シャード・アイコン）と points.bin は ja 側を参照する。"""
     n = manifest["n"]
+    view = view or out_dir.name
+    kind = view_kind(is_3d, is_globe)
+    if lang == "ja":
+        og_desc = (f"科研費の採択課題 {n:,}件（2019–2025年度）を研究概要の意味の近さで並べた"
+                   + ("球面地図（地球儀）。" if is_globe else ("3D 地図。" if is_3d else "2D 地図。検索・絞り込み・なげなわ集計。")))
+        template, root, points, og_path, locale = TEMPLATE, "../", "points.bin", view, "ja_JP"
+    else:
+        og_desc = I18N["og_desc"]["base"].format(n=f"{n:,}") + I18N["og_desc"][kind]
+        template, root, points, og_path, locale = TEMPLATE_EN, "../../", f"../../{view}/points.bin", f"en/{view}", "en_US"
+    alt_links = "\n".join(f'<link rel="alternate" hreflang="{hl}" href="{SITE_URL}{path}">' for hl, path in
+                          (("ja", f"{view}/"), ("en", f"en/{view}/"), ("x-default", f"{view}/")))
     html = (
-        TEMPLATE
+        template
         .replace("__TITLE__", manifest["title"])
-        .replace("__OG_DESC__", f"科研費の採択課題 {n:,}件（2019–2025年度）を研究概要の意味の近さで並べた"
-                                + ("球面地図（地球儀）。" if is_globe else ("3D 地図。" if is_3d else "2D 地図。検索・絞り込み・なげなわ集計。")))
-        .replace("__OG_PATH__", out_dir.name)
+        .replace("__OG_DESC__", og_desc)
+        .replace("__OG_PATH__", og_path)
+        .replace("__ALT_LINKS__", alt_links)
+        .replace("__LANG__", lang)
+        .replace("__OG_LOCALE__", locale)
+        .replace("__ROOT__", root)
+        .replace("__POINTS__", points)
         .replace("__PLOTLY_CDN__", PLOTLY_CDN)
         .replace("__MANIFEST__", json.dumps(manifest, ensure_ascii=False,
                                             separators=(",", ":")))
     )
+    out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "index.html").write_text(html, encoding="utf-8")
 
 
@@ -320,9 +419,12 @@ def main() -> None:
     quant, qarrs = quantize(big, dims)
     points_bin = build_points_bin(big, qarrs)
 
-    out_dir = Path("docs/globe" if is_globe else f"docs/map{'3d' if is_3d else '2d'}")
-    if len(sys.argv) > 2:  # 比較実験用に出力先を変えられる（例: reports/globe_compare/sp0.45）
+    view = "globe" if is_globe else f"map{'3d' if is_3d else '2d'}"
+    out_dir = Path("docs") / view
+    langs = SITE_LANGS
+    if len(sys.argv) > 2:  # 比較実験用に出力先を変えられる（例: reports/globe_compare/sp0.45）。日本語版だけ
         out_dir = Path(sys.argv[2])
+        langs = ["ja"]
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "points.bin").write_bytes(points_bin)
 
@@ -350,7 +452,11 @@ def main() -> None:
     placenames = load_placenames(is_3d, is_globe)
     if placenames:
         manifest["placenames"] = placenames
-    render_html(manifest, out_dir, is_3d, is_globe)
+    for lang in langs:
+        lang_dir = out_dir if lang == "ja" else out_dir.parent / "en" / view
+        render_html(localize_manifest(manifest, lang, view, is_3d, is_globe), lang_dir, is_3d, is_globe, lang, view)
+        if lang != "ja":
+            print(f"出力: {lang_dir}/index.html ({(lang_dir / 'index.html').stat().st_size / 1e3:.0f} KB, {lang})")
     write_service_worker(out_dir.parent)
 
     total = sum(f.stat().st_size for f in out_dir.rglob("*") if f.is_file())
@@ -379,6 +485,8 @@ def write_service_worker(docs: Path) -> None:
 WEB_DIR = Path(__file__).resolve().parent / "web"
 SW_TEMPLATE = (WEB_DIR / "sw.template.js").read_text(encoding="utf-8")
 TEMPLATE = (WEB_DIR / "index.template.html").read_text(encoding="utf-8")
+I18N = json.loads((WEB_DIR / "i18n_en.json").read_text(encoding="utf-8"))
+TEMPLATE_EN = translate_template(TEMPLATE) if "en" in SITE_LANGS else None
 
 
 if __name__ == "__main__":

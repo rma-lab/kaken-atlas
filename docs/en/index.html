@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>KAKENHI Research Map — KAKEN-ATLAS</title>
+<meta name="description" content="KAKEN-ATLAS: an interactive map of 206,078 Japanese KAKENHI grant projects (FY2019–2025), laid out by the semantic similarity of their abstracts. 2D, 3D and globe views. English interface; project titles and keywords are shown in Japanese.">
+<link rel="canonical" href="https://rma-lab.github.io/kaken-atlas/en/">
+<link rel="alternate" hreflang="ja" href="https://rma-lab.github.io/kaken-atlas/">
+<link rel="alternate" hreflang="en" href="https://rma-lab.github.io/kaken-atlas/en/">
+<link rel="alternate" hreflang="x-default" href="https://rma-lab.github.io/kaken-atlas/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="KAKEN-ATLAS">
+<meta property="og:title" content="KAKENHI Research Map — KAKEN-ATLAS">
+<meta property="og:description" content="An interactive map of 206,078 Japanese KAKENHI grant projects (FY2019–2025), laid out by the semantic similarity of their abstracts. 2D, 3D and globe views.">
+<meta property="og:url" content="https://rma-lab.github.io/kaken-atlas/en/">
+<meta property="og:image" content="https://rma-lab.github.io/kaken-atlas/ogp.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "@id": "https://rma-lab.github.io/kaken-atlas/en/",
+  "url": "https://rma-lab.github.io/kaken-atlas/en/",
+  "name": "KAKENHI Research Map — KAKEN-ATLAS",
+  "description": "An interactive map of 206,078 Japanese KAKENHI grant projects (FY2019–2025), laid out by the semantic similarity of their abstracts.",
+  "inLanguage": "en",
+  "isPartOf": { "@id": "https://rma-lab.github.io/kaken-atlas/#website" },
+  "about": { "@id": "https://rma-lab.github.io/kaken-atlas/#dataset" },
+  "hasPart": [
+    { "@type": "WebPage", "name": "2D map", "url": "https://rma-lab.github.io/kaken-atlas/en/map2d/" },
+    { "@type": "WebPage", "name": "3D map", "url": "https://rma-lab.github.io/kaken-atlas/en/map3d/" },
+    { "@type": "WebPage", "name": "Globe", "url": "https://rma-lab.github.io/kaken-atlas/en/globe/" }
+  ]
+}
+</script>
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#fcfcfb">
+<script data-goatcounter="https://rma-lab.goatcounter.com/count"
+        async src="//gc.zgo.at/count.js"></script>
+<script>
+// Remembered language (localStorage ka-lang, set by the language links): only the entry pages redirect; map deep links never do
+try { if (localStorage.getItem('ka-lang') === 'ja') location.replace('../'); } catch (_) {}
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', function () { navigator.serviceWorker.register('../sw.js').catch(function () {}); });
+}
+</script>
+<style>
+  :root { --ink:#0b0b0b; --mute:#6f6e69; --bg:#fcfcfb; }
+  * { box-sizing:border-box; }
+  html,body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
+    -webkit-font-smoothing:antialiased; }
+  .hero { position:fixed; inset:0; background:var(--bg) url(../hero.jpg) center/cover no-repeat; }
+  .hero::after { content:""; position:absolute; inset:0;
+    background:linear-gradient(180deg, rgba(252,252,251,.7) 0%, rgba(252,252,251,.1) 35%,
+                               rgba(252,252,251,.2) 60%, rgba(252,252,251,.95) 100%); }
+  main { position:relative; min-height:100%; display:flex; flex-direction:column;
+    padding:36px 48px 28px; padding-bottom:max(28px, env(safe-area-inset-bottom)); }
+  header { display:flex; justify-content:space-between; align-items:center;
+    font-size:12px; letter-spacing:.2em; color:var(--mute); }
+  header b { color:var(--ink); font-weight:500; letter-spacing:.14em; }
+  header .lang { margin-left:18px; letter-spacing:.12em; color:var(--mute); }
+  header .lang b { color:var(--ink); font-weight:500; }
+  header .lang a { color:var(--mute); text-decoration:none; }
+  header .lang a:hover { color:var(--ink); }
+  h1 { margin:22px 0 6px; line-height:0; }
+  h1 svg { height:clamp(30px,3.9vw,48px); width:auto; display:block; color:var(--ink); }  /* 見出しは文字の輪郭（scripts/make_title_svg.py）。日本語フォントが無くても崩れない */
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  .lead { color:var(--mute); font-size:13.5px; margin:0; letter-spacing:.01em; line-height:1.7; max-width:62ch; }
+  .lead b { color:var(--ink); font-weight:500; }
+  .note { color:var(--mute); font-size:12px; margin:10px 0 0; line-height:1.6; max-width:62ch; }
+  nav { margin-top:auto; display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+  nav a { text-decoration:none; color:var(--ink); padding:22px 22px 18px; border-radius:14px;
+    background:rgba(255,255,255,.55); border:1px solid rgba(0,0,0,.12);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    transition:background .2s, border-color .2s; }
+  nav a:hover { background:rgba(255,255,255,.85); border-color:rgba(0,0,0,.3); }
+  nav .en { font-size:11px; letter-spacing:.24em; color:var(--mute); }
+  nav .t { font-size:26px; font-weight:600; margin:6px 0 4px; letter-spacing:.02em; }
+  nav .d { font-size:12.5px; color:var(--mute); }
+  footer { margin-top:26px; font-size:10.5px; color:#8a8984; line-height:1.7; }
+  footer a { color:inherit; text-decoration:none; }
+  footer a:hover { text-decoration:underline; text-underline-offset:2px; }
+  @media (max-width:640px) {
+    main { padding:22px 20px 18px; padding-bottom:max(18px, env(safe-area-inset-bottom)); }
+    .hero { background-size:175% auto; background-position:50% 28%; }
+    header { font-size:11px; }
+    h1 { font-size:30px; margin-top:34px; }
+    nav { grid-template-columns:1fr; gap:10px; }
+    nav a { padding:16px 18px 14px; }
+    nav .t { font-size:22px; margin:2px 0 2px; }
+  }
+</style>
+</head>
+<body>
+<div class="hero" aria-hidden="true"></div>
+<main>
+  <header><b>KAKEN-ATLAS</b><span>2019–2025 ・ 206,078 AWARDS<span class="lang"><a id="lang" href="../" hreflang="ja">JP</a> / <b>EN</b></span></span></header>
+  <h1 lang="ja"><!-- title-svg --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -880 7183 1000" role="img" aria-label="科研費 学術地図"><title>科研費 学術地図</title><path fill="currentColor" d="M754 -266 513 -212C474 -203 451 -199 424 -198C423 -198 421 -198 419 -198L432 -82C457 -89 490 -98 529 -107L754 -157V-33C754 28 753 52 748 86H869C864 54 863 24 863 -32V-181L871 -183C910 -192 939 -197 966 -200L957 -317C926 -305 920 -303 863 -290V-721C863 -776 864 -803 869 -836H748C753 -805 754 -778 754 -720ZM210 -578H147C108 -578 86 -579 57 -584V-475C86 -480 109 -481 145 -481H197C188 -452 169 -406 149 -368C114 -300 82 -253 36 -206C66 -167 73 -154 95 -102C152 -174 184 -235 216 -327C211 -252 210 -223 210 -200V-38C210 14 208 48 204 85H322C317 47 316 19 316 -38V-234C314 -295 313 -339 311 -364C336 -309 356 -280 405 -227C421 -269 437 -297 459 -325C391 -376 349 -424 321 -481H369C400 -481 422 -480 445 -476V-583C424 -579 405 -578 371 -578H316V-701C366 -715 415 -731 442 -742C454 -748 454 -748 458 -749L396 -841C336 -802 217 -773 55 -756C76 -719 83 -701 93 -660C152 -668 169 -670 210 -678ZM480 -699C562 -644 605 -606 669 -534L737 -624C682 -682 641 -715 544 -781ZM446 -451C520 -402 557 -370 636 -287L699 -376C635 -438 599 -468 510 -531Z M1534 -471C1481 -471 1464 -472 1434 -476V-364C1467 -368 1483 -369 1532 -369C1529 -302 1524 -255 1513 -211C1490 -115 1457 -50 1397 19C1438 39 1464 58 1491 90C1558 6 1589 -60 1614 -169C1628 -227 1634 -280 1638 -369H1754V-42C1754 7 1752 37 1748 81H1867C1862 39 1860 1 1860 -43V-369H1868C1918 -369 1939 -368 1968 -364V-476C1940 -472 1920 -471 1868 -471H1860V-708C1912 -708 1927 -707 1958 -703V-812C1928 -808 1895 -806 1851 -806H1562C1510 -806 1473 -808 1452 -812V-703C1478 -707 1503 -708 1534 -708ZM1640 -471V-708H1754V-471ZM1176 -705C1167 -646 1160 -618 1142 -570C1107 -472 1070 -411 1015 -356C1036 -315 1042 -296 1054 -232C1086 -270 1100 -290 1117 -325C1115 -271 1115 -267 1115 -228V-45C1115 -4 1113 28 1109 57H1217V-43H1303V3H1402C1400 -21 1399 -34 1399 -75V-419C1399 -453 1399 -466 1402 -492C1382 -490 1372 -489 1342 -489H1221C1254 -565 1271 -624 1284 -705H1335C1370 -705 1394 -704 1421 -701V-808C1391 -803 1368 -802 1325 -802H1150C1112 -802 1079 -804 1053 -808V-700C1082 -704 1103 -705 1139 -705ZM1217 -393H1304V-131H1217Z M2661 -563V-598H2796C2832 -598 2862 -597 2894 -595C2891 -619 2891 -629 2891 -666V-706C2891 -746 2892 -761 2895 -784C2872 -781 2830 -779 2797 -779H2661C2661 -808 2662 -820 2666 -842H2557C2561 -821 2562 -810 2562 -779H2450C2452 -825 2452 -830 2454 -842H2347C2350 -822 2351 -806 2351 -779H2186C2139 -779 2116 -780 2090 -784V-697C2111 -701 2141 -702 2186 -702H2348C2348 -691 2347 -691 2345 -667H2214C2174 -667 2150 -668 2130 -670C2121 -608 2101 -547 2072 -488C2100 -489 2134 -490 2155 -490H2266C2213 -449 2164 -431 2037 -404C2060 -373 2064 -365 2077 -333L2085 -315C2124 -327 2138 -331 2165 -341V-155C2165 -112 2163 -73 2161 -55C2184 -57 2224 -58 2267 -58H2314C2235 -21 2167 -3 2047 11C2078 47 2087 60 2108 98C2253 70 2316 47 2424 -17L2374 -58H2634L2579 -17C2693 49 2763 74 2905 97C2929 55 2940 39 2967 7C2846 -2 2766 -21 2694 -58H2742C2783 -58 2827 -57 2848 -55C2845 -81 2844 -117 2844 -161V-333C2844 -348 2844 -364 2844 -391C2912 -395 2928 -414 2940 -498C2946 -549 2946 -549 2949 -566C2926 -564 2908 -563 2864 -563ZM2746 -441H2661V-490H2837C2834 -463 2830 -459 2810 -459C2797 -459 2775 -462 2754 -468C2760 -456 2761 -452 2764 -441ZM2562 -441H2345C2367 -460 2376 -470 2390 -490H2562ZM2334 -598C2329 -583 2327 -577 2322 -563H2204C2209 -575 2211 -580 2216 -598ZM2562 -598V-563H2425C2429 -578 2430 -583 2434 -598ZM2562 -702V-667H2445C2446 -683 2447 -688 2447 -702ZM2661 -702H2787V-667H2661ZM2268 -372H2740V-337H2268ZM2268 -273H2740V-236H2268ZM2268 -172H2740V-135H2268Z M3632 -193V-45C3632 -25 3625 -22 3581 -22C3550 -22 3505 -25 3457 -32C3474 4 3479 21 3490 74C3542 77 3575 78 3588 78C3678 78 3712 70 3729 45C3739 31 3742 17 3742 -18V-193H4002C4054 -193 4097 -191 4126 -187V-298C4096 -293 4052 -291 4003 -291H3742V-292C3820 -340 3871 -377 3942 -438C3961 -454 3961 -454 3978 -468L3923 -529C3905 -526 3886 -525 3847 -525H3516C3473 -525 3445 -526 3415 -530V-430C3447 -433 3474 -434 3515 -434H3790C3748 -397 3715 -375 3672 -353H3629C3631 -336 3632 -318 3632 -298V-291H3360C3313 -291 3273 -293 3239 -298V-187C3270 -191 3309 -193 3361 -193ZM3365 -687C3298 -687 3292 -687 3247 -691C3250 -665 3251 -644 3251 -608V-516C3251 -485 3250 -462 3246 -439H3355V-594H4007V-439H4116C4113 -463 4111 -488 4111 -515V-608C4111 -646 4112 -666 4115 -691C4079 -688 4060 -687 3992 -687H3947C3970 -718 3999 -764 4022 -807L3914 -837C3897 -790 3862 -727 3832 -687H3747C3725 -751 3719 -765 3678 -842L3574 -813C3602 -769 3618 -734 3635 -687H3529C3496 -751 3473 -787 3438 -830L3337 -800C3376 -751 3389 -731 3412 -687Z M4628 -643H4566C4521 -643 4503 -644 4475 -648V-582L4403 -625C4396 -603 4377 -570 4353 -535C4308 -467 4261 -417 4204 -376C4223 -340 4230 -322 4243 -266C4267 -284 4292 -309 4310 -332C4308 -264 4308 -263 4308 -223V-38C4308 17 4306 46 4302 78H4415C4411 49 4410 20 4410 -35V-436C4427 -460 4450 -494 4477 -539C4497 -542 4511 -543 4540 -543H4628V-43C4628 12 4627 39 4622 77H4735C4730 41 4729 14 4729 -43V-543H4799C4822 -543 4835 -542 4852 -541V-460C4871 -463 4886 -464 4916 -464H4962V-54C4962 -36 4955 -31 4930 -31C4891 -31 4856 -34 4812 -40C4826 -6 4832 22 4835 65C4884 67 4896 67 4915 67C4965 67 5001 63 5018 57C5051 44 5064 17 5064 -36V-464C5111 -464 5124 -463 5149 -460V-571C5126 -567 5107 -566 5067 -566H4916C4892 -566 4883 -566 4866 -568V-648C4839 -644 4819 -643 4775 -643H4729V-727C4729 -778 4730 -802 4735 -836H4622C4627 -802 4628 -777 4628 -727ZM4885 -702V-676C4909 -680 4933 -681 4963 -681H5055C5088 -681 5109 -680 5133 -676V-788C5113 -784 5090 -783 5055 -783H4963C4930 -783 4907 -784 4885 -788V-729C4861 -769 4844 -792 4812 -829L4736 -784C4778 -731 4788 -716 4816 -659ZM4392 -847C4360 -783 4292 -712 4211 -661C4235 -625 4246 -602 4260 -566C4339 -623 4388 -668 4435 -727C4466 -766 4483 -787 4487 -792ZM4498 -481C4496 -395 4488 -302 4478 -241C4468 -178 4454 -131 4428 -74C4472 -52 4491 -41 4519 -23C4558 -132 4576 -243 4589 -468ZM4751 -461C4779 -363 4799 -252 4816 -99L4909 -130C4890 -260 4867 -371 4836 -482Z M5693 -424 5790 -455V-243C5790 -196 5789 -174 5785 -140H5901C5897 -171 5895 -199 5895 -240V-489L6010 -525C6007 -428 6003 -366 5998 -333C5994 -312 5988 -308 5963 -308C5948 -308 5930 -311 5907 -316C5922 -285 5929 -256 5934 -213C5959 -211 5968 -211 5981 -211C6054 -211 6081 -228 6094 -285C6104 -328 6111 -419 6116 -560C6118 -614 6119 -621 6121 -665C6094 -653 6078 -647 6039 -635L5895 -590V-730C5895 -767 5897 -799 5901 -832H5785C5789 -799 5790 -778 5790 -732V-558L5693 -527V-636C5693 -677 5695 -706 5699 -738H5581C5586 -705 5587 -680 5587 -632V-495L5578 -492C5544 -481 5509 -474 5481 -470L5506 -361C5526 -370 5537 -374 5567 -384C5571 -385 5578 -387 5587 -390V-46C5587 42 5631 61 5833 61C6118 61 6139 47 6151 -153C6117 -159 6074 -172 6042 -186C6042 -118 6036 -84 6024 -67C6009 -46 5977 -41 5858 -41C5785 -41 5748 -43 5722 -48C5700 -52 5693 -59 5693 -79ZM5334 -587H5311C5272 -587 5255 -588 5233 -592V-485C5257 -489 5273 -490 5311 -490H5334V-176C5274 -153 5245 -144 5215 -140L5236 -25C5251 -32 5260 -36 5288 -47C5390 -85 5444 -109 5535 -158L5532 -264C5487 -241 5476 -236 5437 -218V-490H5456C5487 -490 5505 -489 5526 -486V-591C5510 -588 5496 -587 5459 -587H5437V-715C5437 -771 5438 -799 5443 -831H5328C5332 -800 5334 -768 5334 -716Z M6453 -453 6396 -367C6503 -328 6532 -315 6608 -276C6547 -228 6493 -197 6401 -159C6427 -136 6447 -112 6472 -74C6575 -124 6629 -159 6700 -222C6777 -175 6815 -149 6896 -87L6960 -183C6898 -225 6832 -266 6777 -297C6845 -372 6897 -452 6946 -554C6959 -581 6962 -587 6974 -607L6872 -654C6864 -626 6863 -624 6855 -603C6824 -522 6759 -425 6685 -347C6614 -384 6594 -393 6521 -424L6607 -470C6574 -546 6558 -573 6509 -642L6423 -598C6466 -538 6482 -510 6504 -457C6513 -437 6513 -437 6518 -426ZM6783 -514C6754 -590 6736 -626 6696 -686L6610 -646C6646 -590 6668 -545 6694 -469ZM6367 80V25H7000V80H7113C7109 51 7107 11 7107 -50V-685C7107 -736 7108 -765 7112 -805C7077 -801 7046 -800 6995 -800H6371C6319 -800 6289 -801 6253 -805C6257 -768 6259 -732 6259 -685V-50C6259 14 6257 49 6253 80ZM6367 -703H6999V-72H6367Z"/></svg><!-- /title-svg --><span class="sr">科研費 学術地図</span></h1>
+  <p class="lead"><b>206,078</b> funded KAKENHI projects (Japan, FY2019–2025), laid out by the semantic similarity of their research abstracts. A single view of where research stands today.</p>
+  <p class="note">The interface, place names and grant categories are in English. Project titles and keywords are shown in Japanese as registered in KAKEN, so search works with Japanese text.</p>
+  <nav>
+    <a href="map2d/"><div class="en">2D MAP</div><div class="t">2D map</div><div class="d">Search, filters, lasso summaries</div></a>
+    <a href="map3d/"><div class="en">3D MAP</div><div class="t">3D map</div><div class="d">Rotate freely and look around</div></a>
+    <a href="globe/"><div class="en">GLOBE</div><div class="t">Globe</div><div class="d">An edgeless map you spin like a globe</div></a>
+  </nav>
+  <footer>
+    Source: data from <a href="https://kaken.nii.ac.jp/en/">KAKEN, the Grants-in-Aid for Scientific Research database</a> (National Institute of Informatics), edited and processed by KAKEN-ATLAS (<a href="https://support.nii.ac.jp/kaken/about/terms">KAKEN terms of use</a>)
+    ／ Embeddings: <a href="https://huggingface.co/cl-nagoya/ruri-v3-310m">Ruri v3 310m</a> ／ UMAP (cosine, n_neighbors=15, seed=42)
+    ／ By KAKEN-ATLAS (JSPS KAKENHI Grant-in-Aid for Scientific Research (C) <a href="https://kaken.nii.ac.jp/en/grant/KAKENHI-PROJECT-26K15524/">26K15524</a>)
+    ／ <a href="https://github.com/rma-lab/kaken-atlas">Source code (GitHub)</a>
+    ／ <a href="https://huggingface.co/datasets/rma-lab/kaken-atlas-embeddings">Data (Hugging Face)</a>
+  </footer>
+</main>
+<script>
+try { document.getElementById('lang').addEventListener('click', function () { localStorage.setItem('ka-lang', 'ja'); }); } catch (_) {}
+</script>
+</body>
+</html>

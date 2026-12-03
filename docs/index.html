@@ -6,6 +6,9 @@
 <title>科研費 学術地図 — KAKEN-ATLAS</title>
 <meta name="description" content="科研費の採択課題 206,078件（2019–2025年度）を研究概要の意味の近さで並べた学術地図。2D・3D・球面の3つのビュー。KAKEN-ATLAS: an interactive map of 206,078 Japanese KAKENHI grant projects (FY2019–2025), laid out by semantic similarity of their abstracts.">
 <link rel="canonical" href="https://rma-lab.github.io/kaken-atlas/">
+<link rel="alternate" hreflang="ja" href="https://rma-lab.github.io/kaken-atlas/">
+<link rel="alternate" hreflang="en" href="https://rma-lab.github.io/kaken-atlas/en/">
+<link rel="alternate" hreflang="x-default" href="https://rma-lab.github.io/kaken-atlas/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="KAKEN-ATLAS">
 <meta property="og:title" content="科研費 学術地図 — KAKEN-ATLAS">
@@ -85,6 +88,9 @@
 <script data-goatcounter="https://rma-lab.goatcounter.com/count"
         async src="//gc.zgo.at/count.js"></script>
 <script>
+// 言語の記憶: 地図や入口の「English」「日本語」で選んだ言語を端末に持ち（localStorage の ka-lang）、入口ページだけ自動でその言語へ移す。
+// 地図への直リンク（共有された URL）は移さない。ブラウザの言語による強制的な振り分けはしない（2026-12-03）
+try { if (localStorage.getItem('ka-lang') === 'en') location.replace('en/'); } catch (_) {}
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
 }
@@ -105,6 +111,10 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   header { display:flex; justify-content:space-between; align-items:center;
     font-size:12px; letter-spacing:.2em; color:var(--mute); }
   header b { color:var(--ink); font-weight:500; letter-spacing:.14em; }
+  header .lang { margin-left:18px; letter-spacing:.12em; color:var(--mute); }
+  header .lang b { color:var(--ink); font-weight:500; }
+  header .lang a { color:var(--mute); text-decoration:none; }
+  header .lang a:hover { color:var(--ink); }
   h1 { font-size:clamp(28px,3.6vw,44px); font-weight:600; letter-spacing:.06em; margin:22px 0 6px; }
   .lead { color:var(--mute); font-size:13.5px; margin:0; letter-spacing:.02em; line-height:1.7; }
   .lead b { color:var(--ink); font-weight:500; }
@@ -134,7 +144,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 <body>
 <div class="hero" aria-hidden="true"></div>
 <main>
-  <header><b>KAKEN-ATLAS</b><span>2019–2025 ・ 206,078 AWARDS</span></header>
+  <header><b>KAKEN-ATLAS</b><span>2019–2025 ・ 206,078 AWARDS<span class="lang"><b>JP</b> / <a id="lang" href="en/" hreflang="en">EN</a></span></span></header>
   <h1>科研費 学術地図</h1>
   <p class="lead">研究概要の意味の近さで並べた <b>206,078件</b> の採択課題。学術の現在地を一望する。</p>
   <nav>
@@ -150,5 +160,9 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     ／ <a href="https://huggingface.co/datasets/rma-lab/kaken-atlas-embeddings">データ（Hugging Face）</a>
   </footer>
 </main>
+<script>
+// 「EN」を押したら選んだ言語を記憶（入口ページだけ次回その言語へ移す。目立つ案内は出さない: ユーザ 2026-12-03）
+try { document.getElementById('lang').addEventListener('click', function () { localStorage.setItem('ka-lang', 'en'); }); } catch (_) {}
+</script>
 </body>
 </html>
