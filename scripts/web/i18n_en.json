@@ -36,7 +36,6 @@
     "<div>ダブルタップ: 全体表示に戻る</div>": "<div>Double-tap: reset view</div>",
     "<div>点をタップ: 詳細カード / カードをタップ: KAKENページ</div>": "<div>Tap a point: details card / Tap the card: KAKEN page</div>",
     "<div>「大区分」「種目」: 行をタップで表示切替・すべて表示/非表示</div>": "<div>\"Areas\" / \"Categories\": tap a row to show or hide it; show all / hide all</div>",
-    "<div>点の色: 羅針盤メニューの「色の見方」</div>": "<div>Point colors: \"About the colors\" in the compass menu</div>",
     "<div>ドラッグ: 動かす / スクロール: ポインタの場所へ拡大縮小 / ダブルクリック: 全体表示に戻る</div>": "<div>Drag: move / Scroll: zoom at the pointer / Double-click: reset view</div>",
     "<div>ドラッグ: 回転 / スクロール: 拡大縮小</div>": "<div>Drag: rotate / Scroll: zoom</div>",
     "<div>点にホバー: 概要 / クリック: 詳細カード / カードをクリック: KAKENページ</div>": "<div>Hover a point: summary / Click: details card / Click the card: KAKEN page</div>",
@@ -86,7 +85,8 @@
     "<div>検索欄に語を入れて Enter: 該当以外を灰色に（1 件なら飛ぶ） / ×: 解除</div>": "<div>Type in the search box and press Enter: non-matching projects turn grey (a single match is opened) / ×: clear</div>",
     "検索の該当外": "not in search",
     "（多いため点の強調は省略）": " (too many to highlight)",
-    " 件": " matching"
+    " 件": " matching",
+    "<div>点の色: 左上のアイコンのメニューの「色の見方」</div>": "<div>Point colors: \"About the colors\" in the menu under the top-left icon</div>"
   },
   "noscript": "__TITLE__ (KAKEN-ATLAS): __OG_DESC__ This map needs JavaScript.\nSee the <a href=\"../\">home page</a> for an overview and the <a href=\"https://github.com/rma-lab/kaken-atlas/blob/master/doc/method.md\">technical notes</a> for the method.\nSource: data from KAKEN, the Grants-in-Aid for Scientific Research database (National Institute of Informatics), edited and processed by KAKEN-ATLAS.",
   "title": {

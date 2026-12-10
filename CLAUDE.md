@@ -90,7 +90,7 @@
 - インタラクティブ：`scripts/plot_map_interactive.py <座標parquet>` → 自己完結HTML（約135MB）。
   検索・種目フィルタ・なげなわ集計・KAKENリンク等はスクリプト内 POST_SCRIPT（JS）に実装。
 - 公開サイトの入口 `docs/index.html` は手書き（明背景・点群ヒーロー `docs/hero.jpg`＝`scripts/make_hero.py`）。
-  アイコン（favicon/PWA/apple-touch）は `scripts/make_icon.py`（明背景の羅針盤・大区分色相環。2026-09-06 決定）。
+  アイコン（favicon/PWA/apple-touch）は `scripts/make_icon.py`（淡いグラデーションの地に「星座」＝内容色 5 点と線。2026-12-10 決定、羅針盤から変更）。
   SNS プレビュー画像 `docs/ogp.png`（1200×630）は `scripts/make_ogp.py`。og/twitter メタは入口と地図テンプレの両方にある。
 - `docs/sw.js`（Service Worker）と `docs/shards/`（3 ビュー共有の詳細データ、課題番号順）は `build_web_map.py` の生成物。
   **手で編集しない**。データを更新したら 3 ビューすべてを再生成してから commit（sw.js のデータ版が最後の生成で確定する）。
@@ -120,7 +120,7 @@
   `scripts/knn_dist_by_category.py`（768 次元の最近傍距離を種目別に比較。全件の kNN を `data/processed/knn_dist.parquet` に保存）。
 
 ## バージョン管理（公開サイト）
-- `CHANGELOG.md` に変更を記録し、区切りで **git タグ `vX.Y` ＋ GitHub Release** を切る（2026-09-08 開始、現行 v1.12）。
+- `CHANGELOG.md` に変更を記録し、区切りで **git タグ `vX.Y` ＋ GitHub Release** を切る（2026-09-08 開始、現行 v1.13）。
   Y＝機能追加・UI 変更、X＝地図データ（埋め込み・座標）の更新など根本的な変更。サイト上にバージョン表示は不要（ユーザ方針）。
 - 手順: CHANGELOG の Unreleased を版見出しに → commit → `git tag -a vX.Y -m ...` → `git push --tags` →
   `gh release create vX.Y --notes-file <CHANGELOG の該当節>`。

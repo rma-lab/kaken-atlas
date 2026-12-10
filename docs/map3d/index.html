@@ -421,7 +421,7 @@ function initHeader() {
   bar.style.cssText = 'position:fixed;top:0;left:0;right:0;height:48px;z-index:998;' +
     'display:flex;align-items:center;gap:14px;padding:0 18px;background:#fcfcfb;' +
     'border-bottom:1px solid ' + LINE + ';font:13px -apple-system,sans-serif;color:' + INK;
-  // 左端＝サイトメニュー（羅針盤アイコン。PC はタイトルも含めてホバー、スマホはアイコンのみタップ）:
+  // 左端＝サイトメニュー（左上のアイコン（星座）。PC はタイトルも含めてホバー、スマホはアイコンのみタップ）:
   // トップページへ戻る＋他ビューへの直接移動。ウェブアプリ（standalone）モードには戻るボタンがないため必須
   curView = isGlobe ? 'globe' : (is3d ? 'map3d' : 'map2d');
   siteMenu = [['../', 'トップページ', ''], ['../map2d/', '2D 地図', 'map2d'],
@@ -529,7 +529,7 @@ function initHeader() {
   if (isGlobe) {  // 球面はトレースを大区分×組で束ねるため種目単位の表示切替ができない
     document.getElementById('ka-filter-wrap').style.display = 'none';
   }
-  if (narrow) {  // 狭幅ではヘッダーに「操作」「色の見方」を置かず、羅針盤メニューの末尾から開く
+  if (narrow) {  // 狭幅ではヘッダーに「操作」「色の見方」を置かず、左上のアイコンのメニューの末尾から開く
     var homeBody = document.getElementById('ka-home-body'), homeWrap = document.getElementById('ka-home-wrap');
     var subPanels = [['ka-color-body', '色の見方'], ['ka-help-body', '操作の説明']].filter(function (v) { return document.getElementById(v[0]); });
     var sep = document.createElement('div');
@@ -560,7 +560,7 @@ function initHeader() {
               '<div>ダブルタップ: 全体表示に戻る</div>') +
       '<div>点をタップ: 詳細カード / カードをタップ: KAKENページ</div>' +
       '<div>「大区分」「種目」: 行をタップで表示切替・すべて表示/非表示</div>' +
-      '<div>点の色: 羅針盤メニューの「色の見方」</div>'
+      '<div>点の色: 左上のアイコンのメニューの「色の見方」</div>'
     : is3d
     ? (isGlobe ? '<div>ドラッグ: 動かす / スクロール: ポインタの場所へ拡大縮小 / ダブルクリック: 全体表示に戻る</div>' : '<div>ドラッグ: 回転 / スクロール: 拡大縮小</div>') +
       '<div>点にホバー: 概要 / クリック: 詳細カード / カードをクリック: KAKENページ</div>' +
@@ -2562,7 +2562,7 @@ function initPlacenames() {
     plot.on('plotly_relayout', placenamesSchedule);
   }
   window.addEventListener('resize', function () { setTimeout(placenamesRender, 150); });
-  // 切替はツールバーの「地名」ボタン（点灯＝表示中）と、「操作」（狭幅は羅針盤メニューの「操作の説明」）先頭のチェック。設定は端末に記憶
+  // 切替はツールバーの「地名」ボタン（点灯＝表示中）と、「操作」（狭幅は左上のアイコンのメニューの「操作の説明」）先頭のチェック。設定は端末に記憶
   var help = document.getElementById('ka-help-body');
   if (help) {
     var row = document.createElement('div');

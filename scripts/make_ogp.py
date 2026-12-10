@@ -1,7 +1,7 @@
 """SNS 共有時のプレビュー画像（OGP、1200×630）を生成する。
 
 明背景に 2D UMAP の点群（make_hero と同じ描画）を敷き、左上にタイトル、左下に件数と出典。
-右下に羅針盤アイコン。X（twitter:card=summary_large_image）と Facebook/Slack 等の og:image 共通。
+右下にサイトのアイコン（docs/icon-512.png、星座）。X（twitter:card=summary_large_image）と Facebook/Slack 等の og:image 共通。
 
     uv run scripts/make_ogp.py            # docs/ogp.png
 """
