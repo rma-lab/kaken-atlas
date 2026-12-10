@@ -11,7 +11,7 @@ module.exports = async ({ browser, url, lib }) => {
     out.push({ name: `${device} 初期表示が等スケールで全体を含む`, ok: eq(a0) && fits, info: `ratio=${a0.ratio}` });
     await p.evaluate(() => Plotly.relayout(plot, { 'xaxis.range': [2, 6], 'yaxis.range': [2, 3] })); await lib.sleep(400);
     out.push({ name: `${device} 歪んだ範囲指定が補正される`, ok: eq(await lib.aspect(p)) });
-    await lib.searchAndOpenFirst(p, device, '重力波');
+    await lib.searchAndFocus(p, device, '23K28479');
     const a2 = await lib.aspect(p);
     out.push({ name: `${device} フライトゥ後（幅 5.0）`, ok: eq(a2) && Math.abs((a2.xr[1] - a2.xr[0]) - 5) < 0.05, info: `width=${(a2.xr[1] - a2.xr[0]).toFixed(2)}` });
     const vp = p.viewport(); await p.setViewport(Object.assign({}, vp, { width: vp.height, height: vp.width })); await lib.sleep(1200);

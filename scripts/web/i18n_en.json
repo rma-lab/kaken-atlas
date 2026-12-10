@@ -43,7 +43,6 @@
     "<div>凡例クリック: 大区分の表示切替 / ダブルクリック: その大区分だけ表示</div>": "<div>Click a legend entry: show or hide that area / Double-click: show only that area</div>",
     "<div>スクロール: 拡大縮小 / ドラッグ: 移動</div>": "<div>Scroll: zoom / Drag: pan</div>",
     "<div>ダブルクリック: 全体表示に戻る</div>": "<div>Double-click: reset view</div>",
-    "<div>ツールバーのなげなわ: 囲って集計（囲い終えると移動モードに戻る）</div>": "<div>Lasso (toolbar): draw around points to summarize them (returns to pan mode when done)</div>",
     "<div>Esc: 選択解除</div>": "<div>Esc: clear selection</div>",
     "色相＝研究内容の": "Hue: position",
     "環の上の位置": "on the ring",
@@ -61,8 +60,6 @@
     "コピーしました": "Copied",
     "コピーできませんでした": "Could not copy",
     "該当なし": "No matches",
-    "件ヒット</b><span style=\"color:": " hits</b><span style=\"color:",
-    "\">（先頭30件）</span><br>": "\"> (first 30)</span><br>",
     "全選択": "Select all",
     "全解除": "Clear all",
     "<div style=\"display:flex;align-items:center;gap:10px\"><b style=\"flex:1\">選択: ": "<div style=\"display:flex;align-items:center;gap:10px\"><b style=\"flex:1\">Selected: ",
@@ -82,7 +79,14 @@
     "研究が密集している場所ごとに、周辺の課題の研究概要を AI が読んで付けた名前です。拡大すると細かい地名に切り替わります": "names an AI gave to each dense spot after reading the abstracts around it; finer names appear as you zoom in",
     "。ツールバーの「地名」ボタンでも切り替えられます）</label>": ". The toolbar button toggles them too)</label>",
     "地名を表示できます <span style=\"color:": "Place names available <span style=\"color:",
-    " style=\"vertical-align:-2px\"> 地名を表示（": " style=\"vertical-align:-2px\"> Show place names ("
+    " style=\"vertical-align:-2px\"> 地名を表示（": " style=\"vertical-align:-2px\"> Show place names (",
+    ";font-size:11.5px\">（検索「": ";font-size:11.5px\"> (search: \"",
+    "」に該当）</span>": "\")</span>",
+    "<div>ツールバーのなげなわ: 囲って集計（囲い終えると移動モードに戻る。検索中は該当だけ数える）</div>": "<div>Lasso (toolbar): draw around points to summarize them (returns to pan mode when done) While a search is active, only matching projects are counted.</div>",
+    "<div>検索欄に語を入れて Enter: 該当以外を灰色に（1 件なら飛ぶ） / ×: 解除</div>": "<div>Type in the search box and press Enter: non-matching projects turn grey (a single match is opened) / ×: clear</div>",
+    "検索の該当外": "not in search",
+    "（多いため点の強調は省略）": " (too many to highlight)",
+    " 件": " matching"
   },
   "noscript": "__TITLE__ (KAKEN-ATLAS): __OG_DESC__ This map needs JavaScript.\nSee the <a href=\"../\">home page</a> for an overview and the <a href=\"https://github.com/rma-lab/kaken-atlas/blob/master/doc/method.md\">technical notes</a> for the method.\nSource: data from KAKEN, the Grants-in-Aid for Scientific Research database (National Institute of Informatics), edited and processed by KAKEN-ATLAS.",
   "title": {

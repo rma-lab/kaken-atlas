@@ -59,12 +59,10 @@ const hideChrome = (p) => p.evaluate(() => { ['ka-load', 'ka-phase2', 'ka-pn-hin
 const aspect = (p) => p.evaluate(() => { const xa = plot._fullLayout.xaxis, ya = plot._fullLayout.yaxis; const ux = (xa.range[1] - xa.range[0]) / xa._length, uy = (ya.range[1] - ya.range[0]) / ya._length; return { ratio: +(uy / ux).toFixed(4), xr: xa.range.map((v) => +v.toFixed(2)), yr: ya.range.map((v) => +v.toFixed(2)) }; });
 const cardState = (p) => p.evaluate(() => { const c = document.getElementById('ka-card'); if (!c || c.style.display === 'none') return null; return { text: c.textContent.slice(0, 40), award: (c.textContent.match(/\d\dK\w{5}|\d\dH\w{5}|\d\dJ\w{5}|\d\dKK\w{4}/) || [])[0], url: location.search, border: c.style.borderColor }; });
 
-async function searchAndOpenFirst(p, device, query) {
-  await p.click('#ka-q'); await p.type('#ka-q', query); await sleep(900);
-  const hit = await p.$('.ka-hit'); if (!hit) return false;
-  if (device === 'phone') await hit.tap(); else await hit.click();
-  await sleep(1800);
-  return true;
+// 検索欄に入れて Enter（2026-12-10 以降は一覧がない）。課題番号など 1 件に絞れる語なら、その課題へフライ・トゥしてカードが出る
+async function searchAndFocus(p, device, query) {
+  await p.click('#ka-q'); await p.type('#ka-q', query); await p.keyboard.press('Enter'); await sleep(2000);
+  return await p.evaluate(() => plot._dbgSearch().hits === 1);
 }
 
-module.exports = { ROOT, DOCS, OUT, sleep, serve, launch, open, plotted, ready, hideChrome, aspect, cardState, searchAndOpenFirst, puppeteer };
+module.exports = { ROOT, DOCS, OUT, sleep, serve, launch, open, plotted, ready, hideChrome, aspect, cardState, searchAndFocus, puppeteer };

@@ -59,7 +59,6 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     #ka-help-wrap, #ka-color-wrap { display:none !important; }  /* 「操作」「色の見方」はサイトメニュー（羅針盤）の中へ */
     #ka-help-body, #ka-color-body { left:0 !important; right:auto !important; white-space:normal !important; width:calc(100vw - 20px); box-sizing:border-box; }
     .ka-sub { display:none !important; }
-    #ka-results { width:86vw !important; }
   }
   #ka-loading { position:fixed; inset:0; z-index:2000; background:#fcfcfb;
     display:flex; flex-direction:column; align-items:center; justify-content:center;
@@ -389,6 +388,8 @@ function finishPrefetch() {
   allLoaded = true;
   var q = document.getElementById('ka-q');
   if (q) { q.disabled = false; q.placeholder = narrow ? 'Search (JP)' : 'Search titles, keywords, award numbers (in Japanese)'; }
+  var qParam = new URLSearchParams(location.search).get('q');  // URL の ?q=語 → 開いた時点で絞り込む（全片が要る）
+  if (q && qParam && !searchMask) { q.value = qParam; updateClearBtn(); runSearch(qParam); }
   var p2 = document.getElementById('ka-phase2');
   // 端末に保存済み（Service Worker）で一瞬で終わった場合は完了表示を出さない。通常は 2 秒で消す
   if (Date.now() - prefetchStartedAt < 1500) { p2.style.display = 'none'; return; }
@@ -447,14 +448,16 @@ function initHeader() {
     siteMenu + '</div>' +
     '</div>' +
     '<div id="ka-q-wrap" style="position:relative;flex:0 1 300px;min-width:170px">' +
-    '  <input id="ka-q" type="search" placeholder="Loading details…" disabled' +
+    '  <form id="ka-q-form" action="." autocomplete="off" style="margin:0">' +
+    '  <input id="ka-q" type="search" placeholder="Loading details…" disabled enterkeyhint="search"' +
     '   style="width:100%;box-sizing:border-box;padding:6px 30px 6px 12px;border:1px solid #cfcec7;' +
     '   border-radius:15px;background:#fff;font:12.5px -apple-system,sans-serif;outline:none">' +
+    '  </form>' +
     '  <span id="ka-q-clear" title="Clear search" style="display:none;position:absolute;right:6px;top:50%;' +
     '   transform:translateY(-50%);width:20px;height:20px;line-height:20px;text-align:center;border-radius:10px;' +
     '   background:#d8d7d0;color:#fff;font-size:14px;cursor:pointer;user-select:none">×</span>' +
-    '  <div id="ka-results" style="display:none;position:absolute;top:36px;left:0;width:380px;' +
-    '   max-height:55vh;overflow-y:auto;padding:8px 12px;' + PANEL + '"></div>' +
+    '  <span id="ka-q-count" style="display:none;position:absolute;right:30px;top:50%;transform:translateY(-50%);' +
+    '   font-size:11px;color:' + MUTED + ';white-space:nowrap;pointer-events:none;line-height:1"></span>' +
     '</div>' +
     '<div style="flex:1"></div>' +
     '<div id="ka-dai-wrap" style="display:none;align-self:stretch;align-items:center">' +
@@ -554,12 +557,14 @@ function initHeader() {
     : is3d
     ? (isGlobe ? '<div>Drag: move / Scroll: zoom at the pointer / Double-click: reset view</div>' : '<div>Drag: rotate / Scroll: zoom</div>') +
       '<div>Hover a point: summary / Click: details card / Click the card: KAKEN page</div>' +
-      '<div>Click a legend entry: show or hide that area / Double-click: show only that area</div>'
+      '<div>Click a legend entry: show or hide that area / Double-click: show only that area</div>' +
+      '<div>Type in the search box and press Enter: non-matching projects turn grey (a single match is opened) / ×: clear</div>'
     : '<div>Scroll: zoom / Drag: pan</div>' +
       '<div>Double-click: reset view</div>' +
       '<div>Hover a point: summary / Click: details card / Click the card: KAKEN page</div>' +
       '<div>Click a legend entry: show or hide that area / Double-click: show only that area</div>' +
-      '<div>Lasso (toolbar): draw around points to summarize them (returns to pan mode when done)</div>' +
+      '<div>Lasso (toolbar): draw around points to summarize them (returns to pan mode when done) While a search is active, only matching projects are counted.</div>' +
+      '<div>Type in the search box and press Enter: non-matching projects turn grey (a single match is opened) / ×: clear</div>' +
       '<div>Esc: clear selection</div>';
 }
 
@@ -619,8 +624,42 @@ var safeProbe;
 var followRaf, followTimer;
 var lastK, lastT;
 function gidOf(p) {
-  if (!p || !(gidOffset[p.curveNumber] >= 0)) return null;  // 強調リング等の補助トレースは対象外
+  if (!p || !(gidOffset[p.curveNumber] >= 0)) return null;  // 球面の下地などの補助トレースは対象外
   return gidOffset[p.curveNumber] + p.pointNumber;
+}
+// 検索中の PC のホバー・クリック: Plotly が灰色の点を返しても、届く範囲に該当点があればそちら（強調の大きな点に当たった体験にする）
+function preferHit(gid, xy) {
+  if (!searchMask || gid === null || searchMask[gid]) return gid;
+  xy = xy || pointerXY();
+  var g = is3d ? nearestGid3d(xy[0], xy[1], 12) : nearestGid(xy[0], xy[1]);
+  return (g !== null && searchMask[g]) ? g : gid;
+}
+// 3D・球面では検索中、該当以外の点はホバー・タップに反応させない（立体では前後の点が重なり、灰色の点が先に当たって
+// 該当点を捉えにくい。ユーザ指摘 2026-12-10）。2D は重なりが少ないので灰色の点も「検索の該当外」の札付きで見せる
+function pickGid(gid, xy) {
+  gid = preferHit(gid, xy);
+  return (is3d && searchMask && gid !== null && !searchMask[gid]) ? null : gid;
+}
+// 3D・球面の検索中は、ホバーを Plotly の判定に頼らない（Plotly は gl の小さな点の真上でしか hover を出さず、強調の円の縁や、
+// 手前の灰色の点に隠れた該当点では飛ばない。ユーザ指摘 2026-12-10）。mousemove ごとに強調している点（≤4 万）だけを投影して
+// 最寄りを取る（1〜2ms）。許容は強調の円の半径＋6px
+function nearestHit3d(cx, cy) {
+  var P = proj3dSetup(); if (!P) return null;
+  var r = HL_R * (ps && ps.scale ? ps.scale : 1) + 6, best = null, bd = r * r, list = hlGids;
+  if (!list) { list = []; for (var g0 = 0; g0 < M.n; g0++) if (searchMask[g0] && traceVisible(traceOf[g0])) list.push(g0); }
+  for (var i = 0; i < list.length; i++) {
+    var g = list[i], xy = project3d(g, P); if (!xy) continue;
+    var dx = xy[0] - cx, dy = xy[1] - cy, d2 = dx * dx + dy * dy;
+    if (d2 < bd) { bd = d2; best = g; }
+  }
+  return best;
+}
+function searchHover3d(cx, cy) {
+  var r = plot.getBoundingClientRect();
+  if (cx < r.left || cx > r.right || cy < r.top || cy > r.bottom) { if (hoveredGid !== null) hoverNone(); return; }
+  var g = nearestHit3d(cx, cy);
+  if (g === null) { if (hoveredGid !== null) hoverNone(); return; }
+  if (g !== hoveredGid || tip.style.display === 'none') hoverGid(g);
 }
 
 function kakenUrl(row) { return 'https://kaken.nii.ac.jp/' + (M.lang === 'en' ? 'en' : 'ja') + '/grant/' + kakenId(row) + '/'; }  // 英語版は KAKEN の英語ページへ（2026-12-03）
@@ -628,9 +667,12 @@ function kakenUrl(row) { return 'https://kaken.nii.ac.jp/' + (M.lang === 'en' ? 
 function pointColor(gid, tr) { return (colorOf && gid !== null && gid !== undefined) ? colorOf[gid] : tr.color; }
 
 function headerHtml(tr, closable, gid) {
+  var miss = searchMask && gid !== null && gid !== undefined && !searchMask[gid];  // 検索中の非該当: 見出し色は分野のまま、小さな札で示す
   return '<div style="' + ELL + ';background:' + pointColor(gid, tr) + ';color:#fff;font-weight:600;' +
     'margin:-6px -9px 4px -9px;padding:4px 9px;border-radius:4.5px 4.5px 0 0;position:relative">' +
     esc(tr.label) +
+    (miss ? '<span data-miss="1" style="position:absolute;right:' + (closable ? 34 : 6) + 'px;top:5px;padding:0 6px;border-radius:8px;' +
+            'background:rgba(255,255,255,0.88);color:' + MUTED + ';font-size:10.5px;font-weight:500;line-height:16px">not in search</span>' : '') +
     (closable ? '<span data-close="1" style="position:absolute;right:0;top:0;padding:4px 12px;' +
                 'font-size:15px;line-height:1.4;cursor:pointer">×</span>' : '') + '</div>';
 }
@@ -710,9 +752,13 @@ function nearestGid3d(cx, cy, tol) {
   var vis = M.traces.map(function (t, ti) { return t.k === 'd' && traceVisible(ti); });
   // 球面: 球に隠れる裏側の点を除外する（接平面条件 dot(P, E) > dot(P, P)。E は proj3dSetup で計算）
   var hw = P.hw, hh = P.hh, ox = P.ox, oy = P.oy;
+  var hit = searchMask ? scan(true) : null;  // 検索中は該当点を優先。届く範囲になければ灰色の点も拾う
+  return hit !== null ? hit : scan(false);
+  function scan(onlyHits) {
   var best = null, bd = tol * tol, bz = Infinity;
   for (var g = 0; g < M.n; g++) {
     if (!vis[traceOf[g]]) continue;
+    if (onlyHits && !searchMask[g]) continue;
     var x = xs[g] * ds[0], y = ys[g] * ds[1], z = zs[g] * ds[2];
     if (E && x * E[0] + y * E[1] + z * E[2] <= x * x + y * y + z * z) continue;  // 球の裏側
     var w = m[3] * x + m[7] * y + m[11] * z + m[15];
@@ -725,6 +771,7 @@ function nearestGid3d(cx, cy, tol) {
     if (best === null || nz < bz - 1e-4 || (Math.abs(nz - bz) <= 1e-4 && d2 < bd)) { best = g; bd = Math.max(d2, 0); bz = nz; }
   }
   return best;
+  }
 }
 
 function hoverGid(gid) {  // 点にホバーした（Plotly 判定 or 補完判定）
@@ -939,6 +986,7 @@ function initPointDetail() {
   document.addEventListener('mousemove', function (e) {
     mx = e.clientX; my = e.clientY;
     if (tip.style.display !== 'none') placeTip();
+    if (is3d && searchMask && !isTouch && !dragFrom && Date.now() >= tipMuteUntil) searchHover3d(e.clientX, e.clientY);
   });
   // PC: 地図を動かし始めたら（ドラッグ／ホイール）プレビューを消し、操作が終わるまで再表示しない
   // （2026-09-07 ユーザ仕様。3D は回転中に hover が飛ばず古い吹き出しが残っていた）
@@ -970,10 +1018,11 @@ function initPointDetail() {
   plot._project3d = function (g) { return project3d(g); };  // 検証用
   plot.on('plotly_hover', function (d) {
     if (isTouch) return;  // タッチはタップの自前判定のみ
-    var gid = gidOf(d.points[0]);
+    if (is3d && searchMask) return;  // 検索中の 3D は mousemove の自前判定（searchHover3d）が受け持つ
+    var gid = pickGid(gidOf(d.points[0]));
     if (gid === null) {  // 球面の下地など点以外: 3D は補完判定で最寄りの点を探し、なければ外れた扱い
       var xy = is3d ? pointerXY() : null;
-      var g = xy ? nearestGid3d(xy[0], xy[1], isTouch ? 14 : 8) : null;
+      var g = xy ? pickGid(nearestGid3d(xy[0], xy[1], isTouch ? 14 : 8), xy) : null;
       if (g !== null) hoverGid(g); else hoverNone();
       return;
     }
@@ -990,6 +1039,7 @@ function initPointDetail() {
   });
   plot.on('plotly_unhover', function () {
     if (isTouch) return;
+    if (is3d && searchMask) return;  // 同上
     // 3D の空白判定も補完（小さい点の隙間にカーソルが落ちたとき）。カーソルがプロット外なら外れ
     if (is3d) {
       var xy = pointerXY(), r = plot.getBoundingClientRect();
@@ -1119,7 +1169,7 @@ function initSelection() {
       // タッチ端末の 3D/球面: タップは Plotly の判定を使わず、タップ位置から自前で最寄りの点を決める
       // （合成マウスイベントや判定バッファ、描画フレーム待ちに依存しないので実機で安定する）
       if (wasTap && !gestureMoved && Date.now() >= suppressUntil) {
-        var g = nearestGid3d(c.clientX, c.clientY, 18);
+        var g = pickGid(nearestGid3d(c.clientX, c.clientY, 18), [c.clientX, c.clientY]);
         if (g === null) clearSelection(); else selectPoint(g, c.clientX, c.clientY);
       }
     }, { capture: true, passive: true });
@@ -1146,12 +1196,14 @@ function initSelection() {
     var gid = gidOf(d.points[0]);
     if (gid === null) {  // 球面の下地など点以外: タップ位置の最寄りの点で補完し、なければ空白扱い
       if (pendingTap) {
-        var g = nearestGid3d(pendingTap.x, pendingTap.y, isTouch ? 14 : 8);
+        var g = pickGid(nearestGid3d(pendingTap.x, pendingTap.y, isTouch ? 14 : 8), [pendingTap.x, pendingTap.y]);
         if (g !== null) { resolveTap(g); return; }
       }
       cancelTap(true); return;
     }
     if (Date.now() < suppressUntil || gestureMoved) return;
+    gid = pickGid(gid, pendingTap ? [pendingTap.x, pendingTap.y] : null);
+    if (gid === null) { cancelTap(true); return; }  // 3D の検索中に灰色の点: 空白扱い
     resolveTap(gid);  // 待ちが無い（click より先に届いた等）場合は、直後の DOM click が開くので何もしない
   });
 }
@@ -1169,14 +1221,20 @@ function nearestGid(cx, cy) {
   var xr = fl.xaxis.range, yr = fl.yaxis.range;
   var xppu = w / (xr[1] - xr[0]), yppu = h / (yr[1] - yr[0]);
   var xd = xr[0] + (px - l) / xppu, yd = yr[1] - (py - t) / yppu;
-  var tol = 18, best = null, bd = tol * tol;
-  for (var g = 0; g < M.n; g++) {
-    if (!traceVisible(traceOf[g])) continue;
-    var ddx = (xs[g] - xd) * xppu, ddy = (ys[g] - yd) * yppu;
-    var d2 = ddx * ddx + ddy * ddy;
-    if (d2 < bd) { bd = d2; best = g; }
+  var tol = 18;
+  function scan(onlyHits) {
+    var best = null, bd = tol * tol;
+    for (var g = 0; g < M.n; g++) {
+      if (!traceVisible(traceOf[g])) continue;
+      if (onlyHits && !searchMask[g]) continue;
+      var ddx = (xs[g] - xd) * xppu, ddy = (ys[g] - yd) * yppu;
+      var d2 = ddx * ddx + ddy * ddy;
+      if (d2 < bd) { bd = d2; best = g; }
+    }
+    return best;
   }
-  return best;
+  var hit = searchMask ? scan(true) : null;  // 検索中は該当点を優先。届く範囲になければ灰色の点も拾う
+  return hit !== null ? hit : scan(false);
 }
 
 function handleTap(cx, cy) {
@@ -1204,17 +1262,169 @@ function initTap2d() {
   }
 }
 
-// ---- 検索（タイトル・キーワード・課題番号の部分一致 → ハイライト＋一覧） ----
+// ---- 検索（タイトル・キーワード・課題番号の部分一致。Enter で該当以外を灰色にし、該当が 1 件なら飛ぶ。2026-12-10） ----
+// 一覧と逐次検索はやめた（ユーザ仕様）。該当点は元の色のまま、それ以外は SEARCH_DIM。地形は薄く残るので分布が読める。
+// 検索中は、スマホのタップは該当点を優先し、なげなわ集計は該当だけを数える。URL の ?q= で同じ状態を開ける。
 var qInput;
-var qResults;
-var hlIndex, qTimer;
+var qClear, qCount;
 var camAnim;
 var NEAR_SPAN;  // 着地の半幅（データ座標）。周辺の島と隣接分野が見える程度
 var rangeAnim;
-var qClear;
-function clearHighlight() {
-  if (hlIndex !== null) { Plotly.deleteTraces(plot, hlIndex); hlIndex = null; }
-  qResults.style.display = 'none'; qResults.innerHTML = '';
+var searchQ, searchMask, searchHits;  // 検索語（小文字）、gid ごとの該当フラグ（Uint8Array）、表示中のトレースにある該当数
+var lassoResummarize;  // initLasso が入れる（囲いがあれば今の検索状態で集計し直す）
+var SEARCH_DIM = is3d ? 'rgb(229,228,222)' : 'rgba(205,204,197,0.3)';  // 背景に近い薄さ（ユーザ指定で白寄りに 2026-12-10）。
+// 該当点は自前のキャンバス層に内容色で一回り大きく描く（2px の点では全体表示で埋もれる。ユーザ指定 2026-12-10）。
+// Plotly のトレースにすると追加のたびに全トレースの作り直し（2D 0.4 秒・3D 0.85 秒）が走るので、リング・なげなわと同じ DOM の層にした。
+// 地図の移動に合わせて描き直す（2D は relayouting ごと、3D はカメラ行列の更新が遅れるのでリングと同じく 80/280/680ms 後にも）
+var hlGids = null, hlSig = '', hlCanvas = null, hlCtx = null, hlRaf = false, hlTimer = null;  // 描く gid（表示中のトレースの該当）、描いたときの可視状態＋検索語
+var HL_R = is3d ? 4.2 : 2.6, HL_MAX = 40000;  // 半径 px（拡大率に応じた倍率 ps.scale を掛ける）、これより多い該当は強調を省く（灰色化だけ）
+function dataTraceIdx() { return M.traces.map(function (t, i) { return t.k === 'd' ? i : -1; }).filter(function (i) { return i >= 0; }); }
+// 点の色を差し替える（検索中は該当以外を灰色、解除で元の色）。2D は Plotly.restyle 1 回: データに触るたびに全トレース（174 本・20 万点）を
+// 作り直すので 0.35 秒かかる。件数と強調を先に描いてから呼ぶので、体感の待ちは 0.2 秒ほど。
+// **3D・球面は gl-scatter3d の色バッファだけを直接書き換える（2026-12-10、ユーザ承認）**: Plotly 経由だと 1 点 87 頂点の円のメッシュを
+// 全トレース分作り直すので 0.9 秒かかるが、色だけなら 0.15 秒。点の大きさの 3D 実装と同じく Plotly 内部（scene._scene.traces[uid].scatterPlot）
+// に依存する。頂点の並びは「三角形の頂点（点ごとに 87）を点の順に、続いて輪郭線の頂点（点ごとに 62）を点の順に」で、両方を埋める。
+// 想定と違う構造（Plotly の版上げなど）を見つけたら以後は Plotly.restyle に戻す（c3dFallback）。トレースが作り直されたら（種目の切替）
+// plotly_restyle で当て直す。Plotly 側の marker.color は元のままなので、_dbgPointColor は 3D では自前の状態を返す。
+// **regl-scatter2d に直接渡す経路は不採用（2026-12-10 に試して戻した）**: 点の大きさの調整と同じ流儀で scene.scatter2d.update({color}) を
+// 当てると、パレットには登録される（palette の該当 id は灰色）のに Plotly の scene.draw() 経由の描画は元の色相が薄く残り、生の
+// scatter2d.draw() とも結果が違った。さらに Plotly 側のキー名は colors（複数形）で、範囲変更で元に戻る。その後の Plotly.restyle が固まる
+// 現象も出たため、安全側で Plotly に任せる。型付き配列の一括渡しも不可（Array.isArray でない値は 1 色扱い）。
+var c3dRGB = null, c3dBuf = null, c3dFallback = false, c3dMask = undefined;  // 元の色（0..1 の RGB）、使い回す頂点色の配列、最後に書いたマスク
+function c3dTable() {
+  if (c3dRGB) return c3dRGB;
+  c3dRGB = new Float32Array(M.n * 3);
+  var cache = {};
+  for (var g = 0; g < M.n; g++) {
+    var str = pointColor(g, M.traces[traceOf[g]]), v = cache[str];
+    if (!v) { var m = String(str).match(/[\d.]+/g); v = cache[str] = [m[0] / 255, m[1] / 255, m[2] / 255]; }
+    c3dRGB[g * 3] = v[0]; c3dRGB[g * 3 + 1] = v[1]; c3dRGB[g * 3 + 2] = v[2];
+  }
+  return c3dRGB;
+}
+function apply3dColors() {  // 3D・球面: 表示中の各トレースの色バッファを書く。構造が想定外なら false
+  var sc = plot._fullLayout.scene && plot._fullLayout.scene._scene;
+  if (!sc || !sc.traces || !sc.glplot) return false;
+  var T = c3dTable(), dm = String(SEARCH_DIM).match(/[\d.]+/g), dr = dm[0] / 255, dg = dm[1] / 255, db = dm[2] / 255;
+  var idx = dataTraceIdx(), ok = true, wrote = false;
+  for (var ii = 0; ii < idx.length; ii++) {
+    var i = idx[ii], fd = plot._fullData[i], t = M.traces[i];
+    if (!fd || fd.visible !== true) continue;
+    var tr = sc.traces[fd.uid], ob = tr && tr.scatterPlot;
+    if (!ob || !ob.colorBuffer || ob.pointCount !== t.n) { ok = false; continue; }
+    var nTri = ob.vertexCount, nLine = ob.lineVertexCount || 0, triPer = nTri / t.n, linePer = nLine / t.n;
+    if (triPer % 1 || linePer % 1) { ok = false; continue; }
+    var len = (nTri + nLine) * 4;
+    if (!c3dBuf || c3dBuf.length < len) c3dBuf = new Float32Array(len);
+    var a = c3dBuf, lineBase = nTri * 4;
+    for (var j = 0; j < t.n; j++) {
+      var g = t.off + j, r, gg, b;
+      if (!searchMask || searchMask[g]) { r = T[g * 3]; gg = T[g * 3 + 1]; b = T[g * 3 + 2]; } else { r = dr; gg = dg; b = db; }
+      var o = j * triPer * 4, e = o + triPer * 4;
+      for (; o < e; o += 4) { a[o] = r; a[o + 1] = gg; a[o + 2] = b; a[o + 3] = 1; }
+      o = lineBase + j * linePer * 4; e = o + linePer * 4;
+      for (; o < e; o += 4) { a[o] = r; a[o + 1] = gg; a[o + 2] = b; a[o + 3] = 1; }
+    }
+    ob.colorBuffer.update(a.length === len ? a : a.subarray(0, len));
+    wrote = true;
+  }
+  if (wrote) sc.glplot.redraw();
+  if (ok) c3dMask = searchMask;
+  return ok;
+}
+function applySearchColors() {
+  if (is3d && !c3dFallback) {
+    if (apply3dColors()) return Promise.resolve();
+    c3dFallback = true;  // 想定外の構造 → 以後は Plotly に任せる
+  }
+  var idx = dataTraceIdx();
+  var cols = idx.map(function (i) {
+    var t = M.traces[i], end = t.off + t.n;
+    if (!searchMask) return colorOf ? colorOf.slice(t.off, end) : t.color;
+    var a = new Array(t.n);
+    for (var g = t.off; g < end; g++) a[g - t.off] = searchMask[g] ? pointColor(g, t) : SEARCH_DIM;
+    return a;
+  });
+  return Plotly.restyle(plot, { 'marker.color': cols }, idx);
+}
+function hlEnsureCanvas() {
+  if (!hlCanvas) {
+    hlCanvas = document.createElement('canvas'); hlCanvas.id = 'ka-hl';
+    hlCanvas.style.cssText = 'position:absolute;left:0;top:0;z-index:4;pointer-events:none;display:none';
+    if (getComputedStyle(plot).position === 'static') plot.style.position = 'relative';  // 3D はなげなわが無く plot が static のまま → 層がページ原点に付いて 48px 上にずれた（2026-12-10）
+    plot.appendChild(hlCanvas); hlCtx = hlCanvas.getContext('2d');
+  }
+  var dpr = window.devicePixelRatio || 1, w = plot.clientWidth, h = plot.clientHeight;
+  if (hlCanvas.width !== Math.round(w * dpr) || hlCanvas.height !== Math.round(h * dpr)) {
+    hlCanvas.width = Math.round(w * dpr); hlCanvas.height = Math.round(h * dpr);
+    hlCanvas.style.width = w + 'px'; hlCanvas.style.height = h + 'px';
+  }
+  return dpr;
+}
+function hlDraw() {  // 今の表示位置に該当点を描く
+  if (!hlGids) { if (hlCanvas) hlCanvas.style.display = 'none'; return; }
+  var dpr = hlEnsureCanvas(), ctx = hlCtx, W = hlCanvas.width, H = hlCanvas.height;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
+  var r = HL_R * (ps && ps.scale ? ps.scale : 1) * dpr, TAU = Math.PI * 2, g, x, y, i;
+  if (!is3d) {
+    var fl = plot._fullLayout, xr = fl.xaxis.range, yr = fl.yaxis.range, sz = fl._size;
+    var sx = sz.w / (xr[1] - xr[0]) * dpr, sy = sz.h / (yr[1] - yr[0]) * dpr, l = sz.l * dpr, t = sz.t * dpr;
+    var x0 = l - r, x1 = l + sz.w * dpr + r, y0 = t - r, y1 = t + sz.h * dpr + r;
+    for (i = 0; i < hlGids.length; i++) {
+      g = hlGids[i]; x = l + (xs[g] - xr[0]) * sx; y = t + (yr[1] - ys[g]) * sy;
+      if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+      ctx.fillStyle = colorOf[g]; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+    }
+  } else {
+    var P = proj3dSetup(); if (!P) return;
+    var rect = plot.getBoundingClientRect(), ox = rect.left, oy = rect.top;
+    for (i = 0; i < hlGids.length; i++) {
+      g = hlGids[i]; var xy = project3d(g, P); if (!xy) continue;  // 球面の裏側・カメラ後方は描かない
+      x = (xy[0] - ox) * dpr; y = (xy[1] - oy) * dpr;
+      if (x < -r || x > W + r || y < -r || y > H + r) continue;
+      ctx.fillStyle = colorOf[g]; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+    }
+  }
+  hlCanvas.style.display = 'block';
+}
+function hlSchedule() {  // 地図の移動に追随（次のフレームで 1 回。3D はカメラ行列の更新遅れに備えて少し後にも）
+  if (!hlGids) return;
+  if (!hlRaf) { hlRaf = true; requestAnimationFrame(function () { hlRaf = false; hlDraw(); }); }
+  if (is3d) {
+    clearTimeout(hlTimer);
+    hlTimer = setTimeout(function () { hlDraw(); hlTimer = setTimeout(function () { hlDraw(); hlTimer = setTimeout(hlDraw, 400); }, 200); }, 80);
+  }
+}
+function searchOverlayUpdate() {  // 表示中のトレースにある該当点だけを強調。種目・大区分の切替で選び直し、解除で消す
+  if (!searchMask) { hlGids = null; hlSig = ''; hlDraw(); return; }
+  var vis = M.traces.map(function (t, ti) { return t.k === 'd' && traceVisible(ti); });
+  var sig = vis.map(function (v) { return v ? 1 : 0; }).join('') + '|' + searchQ;
+  if (hlGids && sig === hlSig) return;
+  hlSig = sig;
+  var gids = [];
+  for (var g = 0; g < M.n; g++) if (searchMask[g] && vis[traceOf[g]]) gids.push(g);
+  hlGids = (gids.length && gids.length <= HL_MAX) ? gids : null;  // 多すぎるときは灰色化だけ（描画と追随が重くなる）
+  hlDraw();
+}
+function countHits() {  // 表示中のトレースにある該当数と、その最後の gid（1 件のとき飛ぶ先）
+  var n = 0, last = null;
+  if (searchMask) for (var g = 0; g < M.n; g++) if (searchMask[g] && traceVisible(traceOf[g])) { n++; last = g; }
+  return { n: n, gid: last };
+}
+function showCount() {  // 件数は入力欄の中の右端に小さく（欄の下に札を出すと不恰好。ユーザ指摘 2026-12-10）。文字が重ならないよう欄の右の余白を広げる
+  if (!searchMask) { qCount.style.display = 'none'; qInput.style.paddingRight = '30px'; return; }
+  qCount.textContent = searchHits ? fmt(searchHits) + ' matching' : 'No matches';
+  qCount.title = searchHits > HL_MAX ? ' (too many to highlight)' : '';
+  qCount.style.display = 'block';
+  qInput.style.paddingRight = (qCount.offsetWidth + 38) + 'px';
+}
+function clearSearch() {
+  if (!searchMask) return;
+  searchMask = null; searchQ = ''; searchHits = 0;
+  showCount();
+  searchOverlayUpdate();
+  applySearchColors();
+  if (lassoResummarize) lassoResummarize();
 }
 
 function traceVisible(ti) {
@@ -1317,91 +1527,81 @@ function animateRange(xr1, yr1, ms) {
 }
 
 function runSearch(q) {
-  clearHighlight();
   q = q.trim().toLowerCase();
-  if (q.length < 2) return;
-  var hits = [];
-  for (var gid = 0; gid < M.n && hits.length < 2000; gid++) {
-    var ti = traceOf[gid];
-    if (!traceVisible(ti)) continue;
+  if (!q) { clearSearch(); return; }
+  var mask = new Uint8Array(M.n);
+  for (var gid = 0; gid < M.n; gid++) {
     var row = getRow(gid);
     if (!row) continue;
-    var tr = M.traces[ti];
     var hay = (row[2] + '、' + row[3] + '、' + row[0] + '、' + catOf(gid, row)).toLowerCase();
-    if (hay.indexOf(q) < 0) continue;
-    hits.push({ gid: gid, row: row, tr: tr, cat: catOf(gid, row) });
+    if (hay.indexOf(q) >= 0) mask[gid] = 1;
   }
-  if (!hits.length) {
-    qResults.innerHTML = '<span style="color:' + MUTED + '">No matches</span>';
-    qResults.style.display = 'block';
-    return;
-  }
-  var overlay = {
-    x: hits.map(function (h) { return xs[h.gid]; }),
-    y: hits.map(function (h) { return ys[h.gid]; }),
-    mode: 'markers', hoverinfo: 'none', showlegend: false,
-    marker: { size: is3d ? 4 : 9, color: 'rgba(11,11,11,0)',
-              line: { width: 2, color: INK } },
-    type: is3d ? 'scatter3d' : 'scattergl',
-  };
-  if (is3d) overlay.z = hits.map(function (h) { return zs[h.gid]; });
-  Plotly.addTraces(plot, overlay).then(function () { hlIndex = plot.data.length - 1; });
-  var html = '<b>' + fmt(hits.length) + (hits.length >= 2000 ? '+' : '') +
-    ' hits</b><span style="color:' + MUTED + '"> (first 30)</span><br>';
-  hits.slice(0, 30).forEach(function (h, k) {
-    html += '<a href="#" class="ka-hit" data-k="' + k + '" style="display:block;' +
-      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#1c5cab;' +
-      'text-decoration:none;padding:1px 0">' + esc((h.row[2] || '').slice(0, 48)) +
-      ' <span style="color:' + MUTED + '">' + esc(h.cat + ' / ' + h.row[0]) +
-      '</span></a>';
-  });
-  qResults.innerHTML = html;
-  qResults.style.display = 'block';
-  qResults.querySelectorAll('.ka-hit').forEach(function (a) {
-    a.addEventListener('click', function (e) {
-      e.preventDefault();
-      var h = hits[parseInt(a.getAttribute('data-k'), 10)];
-      if (isTouch) qResults.style.display = 'none';  // スマホは結果窓が地図を覆うので閉じる（強調は残す）
-      focusPoint(h.gid);
+  searchQ = q; searchMask = mask;
+  var c = countHits(); searchHits = c.n;
+  showCount();           // 件数と強調は先に出す（3D の色の差し替えは 0.9 秒かかるので、その前に 1 フレーム描かせる）
+  searchOverlayUpdate();
+  requestAnimationFrame(function () { setTimeout(function () {
+    if (searchMask !== mask) return;
+    applySearchColors().then(function () {
+      if (searchMask === mask && c.n === 1) focusPoint(c.gid);  // 1 件だけならその課題へ（課題番号で探したとき）
     });
-  });
+  }, 0); });
+  if (lassoResummarize) lassoResummarize();
 }
 
 function updateClearBtn() { qClear.style.display = qInput.value ? 'block' : 'none'; }
 
-function resetSearch() { qInput.value = ''; clearHighlight(); updateClearBtn(); }
+function resetSearch() { qInput.value = ''; clearSearch(); updateClearBtn(); }
 function initSearch() {
   qInput = document.getElementById('ka-q');
-  qResults = document.getElementById('ka-results');
-  hlIndex = null;
-  qTimer = null;
+  qClear = document.getElementById('ka-q-clear');
+  qCount = document.getElementById('ka-q-count');
+  searchQ = ''; searchMask = null; searchHits = 0;
   // カメラの補間。球面は視線方向を球面補間（大円に沿って回る）、3D は eye/center を線形補間
   camAnim = null;
-  // その課題へ移動して選択（検索ヒットのクリック、URL の ?award= で共用）
+  // その課題へ移動して選択（検索で 1 件に絞れたとき、URL の ?award= で共用）
   window.focusPoint = focusPoint;
   NEAR_SPAN = 2.5;
   // 2D の範囲を補間（対数で、拡大率が一定の速さで変わるように）。リングは各フレームで追随
   rangeAnim = null;
-  // 入力欄右端の × : 検索語・強調・結果窓をすべて消す。結果窓の外をクリック/タップ: 結果窓だけ閉じる
-  // （地図上の強調は残す）。入力欄に戻れば結果窓を再表示する（2026-09-09 ユーザ仕様）
-  qClear = document.getElementById('ka-q-clear');
+  // Enter（スマホは「検索」キー）で実行。入力欄右端の × と Esc、空にしたときは解除
+  document.getElementById('ka-q-form').addEventListener('submit', function (e) {
+    e.preventDefault(); runSearch(qInput.value);
+    if (isTouch) qInput.blur();  // キーボードを畳んで地図を見せる
+  });
   qClear.addEventListener('click', function (e) { e.preventDefault(); resetSearch(); if (!isTouch) qInput.focus(); });
-  document.addEventListener('pointerdown', function (e) {
-    if (qResults.style.display === 'none') return;
-    var wrap = document.getElementById('ka-q-wrap');
-    if (!wrap.contains(e.target)) qResults.style.display = 'none';
-  }, true);
-  qInput.addEventListener('focus', function () {
-    if (qInput.value.trim().length >= 2 && qResults.innerHTML) qResults.style.display = 'block';
-  });
-  qInput.addEventListener('input', function () {
-    updateClearBtn();
-    if (qTimer) clearTimeout(qTimer);
-    qTimer = setTimeout(function () { runSearch(qInput.value); }, 300);
-  });
+  qInput.addEventListener('input', function () { updateClearBtn(); if (!qInput.value.trim()) clearSearch(); });
   qInput.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') { resetSearch(); qInput.blur(); e.stopPropagation(); }
   });
+  // 種目・大区分の切替で表示中の該当数が変わる
+  plot.on('plotly_restyle', function () {
+    if (!searchMask) return;
+    if (is3d && !c3dFallback) apply3dColors();  // トレースが作り直され元の色に戻る → 当て直す（0.15 秒）
+    var n = countHits().n;
+    if (n !== searchHits) { searchHits = n; showCount(); }
+    searchOverlayUpdate();  // 可視状態が変わっていなければ何もしない
+  });
+  plot.on('plotly_relayout', hlSchedule);
+  plot.on('plotly_relayouting', hlSchedule);
+  window.addEventListener('resize', function () { setTimeout(hlDraw, 120); });
+  plot._dbgSearch = function () { return { q: searchQ, active: !!searchMask, hits: searchHits, dim: SEARCH_DIM, direct3d: is3d && !c3dFallback, overlayN: hlGids ? hlGids.length : 0, overlayMax: HL_MAX, hlR: HL_R }; };  // 検証用
+  plot._dbgHlAt = function (gid) {  // 検証用: その点の位置に強調が描かれているか（キャンバスの画素の α）
+    if (!hlCanvas || hlCanvas.style.display === 'none') return 0;
+    var xy = is3d ? project3d(gid) : projected(gid); if (!xy) return 0;
+    var rect = plot.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    return hlCtx.getImageData(Math.round((xy[0] - rect.left) * dpr), Math.round((xy[1] - rect.top) * dpr), 1, 1).data[3];
+  };
+  plot._dbgPointColor = function (gid) {  // 検証用: 描画側に渡している点の色 'r,g,b,a'（3D は色バッファに書いた状態）
+    var ti = traceOf[gid], j = gid - M.traces[ti].off;
+    if (is3d && !c3dFallback) {
+      if (c3dMask !== searchMask) return 'stale';
+      var T = c3dTable(), src = (searchMask && !searchMask[gid]) ? String(SEARCH_DIM).match(/[\d.]+/g).slice(0, 3).map(Number) : [T[gid * 3], T[gid * 3 + 1], T[gid * 3 + 2]].map(function (x) { return Math.round(x * 255); });
+      return src.join(',') + ',255';
+    }
+    var cc = plot.data[ti].marker.color, v = Array.isArray(cc) ? cc[j] : cc, m = String(v).match(/[\d.]+/g);
+    return m.length === 3 ? m.join(',') + ',255' : m.slice(0, 3).join(',') + ',' + Math.round(+m[3] * 255);
+  };
 }
 
 // ---- 種目フィルタ ----
@@ -1530,6 +1730,7 @@ function summarizeGids(gids) {
     }
   });
   var html = '<div style="display:flex;align-items:center;gap:10px"><b style="flex:1">Selected: ' + fmt(n) + ' projects</b>' +
+    (searchQ ? '<span style="color:' + MUTED + ';font-size:11.5px"> (search: "' + esc(searchQ) + '")</span>' : '') +
     '<a href="#" id="ka-selclear" style="color:' + MUTED + ';padding:2px 10px;border:1px solid ' + LINE + ';border-radius:12px;' +
     'text-decoration:none;font-size:11.5px">Close ×</a></div>';
   html += '<span style="color:' + SUB + '">Areas:</span> ' + topEntries(dais, 5).map(function (g) {
@@ -1618,6 +1819,13 @@ function initLasso() {
       lassoRender();
       summarizeGids(gidsInPolygon(pts));
     }
+    // 検索の実行・解除で、囲いが残っていれば集計し直す（囲いはデータ座標で持っているので画面座標に戻す）
+    lassoResummarize = function () {
+      if (!lassoData || !lassoPath || !lassoPath.getAttribute('d')) return;
+      var fl = plot._fullLayout, xr = fl.xaxis.range, yr = fl.yaxis.range, sz = fl._size;
+      var sx = sz.w / (xr[1] - xr[0]), sy = sz.h / (yr[1] - yr[0]);
+      summarizeGids(gidsInPolygon(lassoData.map(function (q) { return [sz.l + (q[0] - xr[0]) * sx, sz.t + (yr[1] - q[1]) * sy]; })));
+    };
     lassoSvg.addEventListener('pointerup', lassoEnd);
     lassoSvg.addEventListener('pointercancel', lassoEnd);
     // 多角形の内側の点（表示中のトレースのみ）。画面座標で射線法
@@ -1635,6 +1843,7 @@ function initLasso() {
       var out = [];
       for (var g = 0; g < M.n; g++) {
         if (!vis[traceOf[g]]) continue;
+        if (searchMask && !searchMask[g]) continue;  // 検索中は該当だけを数える
         var X = sz.l + (xs[g] - xr[0]) * sx, Y = sz.t + (yr[1] - ys[g]) * sy;
         if (X < minx || X > maxx || Y < miny || Y > maxy) continue;
         var inside = false;
@@ -2174,6 +2383,7 @@ function pointSizeApply(force) {
     });
     if (force !== 'nodraw') g.redraw();
   }
+  if (hlGids) hlSchedule();  // 検索の強調も同じ倍率で描き直す
 }
 function pointSizeSchedule() {  // 連続する relayout（ホイール・07_perf の連打）の最後だけに当てる
   clearTimeout(ps.timer); ps.timer = setTimeout(function () { pointSizeApply(); }, 120);

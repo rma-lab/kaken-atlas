@@ -24,7 +24,7 @@ module.exports = async ({ browser, url, lib }) => {
     out.push({ name: `${device} 直後に移動でき、囲いが追随しパネルは残る`, ok: Math.abs(s2.xr[0] - xr0[0]) > 0.01 && s2.d.outline && s2.d.panel === 'block' });
     if (device === 'pc') {
       const under = await p.evaluate(() => { const e = document.elementFromPoint(900, 700); return e.tagName + '.' + (e.getAttribute('class') || ''); });
-      await lib.searchAndOpenFirst(p, 'pc', '重力波');
+      await lib.searchAndFocus(p, 'pc', '23K28479');
       const card = await lib.cardState(p);
       out.push({ name: 'pc 膜の上でも操作が地図に届く（検索→カード）', ok: /nsewdrag/.test(under) && !!card, info: under });
       await p.keyboard.press('Escape'); await lib.sleep(300);

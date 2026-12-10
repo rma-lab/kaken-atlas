@@ -12,8 +12,8 @@ module.exports = async ({ browser, lib }) => {
   await p.setOfflineMode(true);
   await p.reload({ waitUntil: 'load' }); await lib.ready(p); await lib.sleep(800);
   const ok = await p.evaluate(() => ({ n: M.n, rows: !!(getRow(0) && getRow(M.n - 1)) }));
-  await p.click('#ka-q'); await p.type('#ka-q', '重力波'); await lib.sleep(900);
-  const hits = await p.evaluate(() => document.querySelectorAll('.ka-hit').length);
+  await p.click('#ka-q'); await p.type('#ka-q', '重力波'); await p.keyboard.press('Enter'); await lib.sleep(1200);
+  const hits = await p.evaluate(() => plot._dbgSearch().hits);
   out.push({ name: 'オフラインで開いて検索できる', ok: ok.rows && hits > 0, info: `hits=${hits}` });
   await p.setOfflineMode(false);
   await ctx.close(); srv.close();

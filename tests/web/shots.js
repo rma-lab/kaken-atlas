@@ -27,8 +27,7 @@ async function shoot(browser, url, dir) {
         await p.hover('#ka-color-btn'); await lib.sleep(400);
         await p.screenshot({ path: path.join(dir, 'map2d_pc_colorpanel.png') }); shots.push('map2d_pc_colorpanel.png');
         await p.mouse.move(10, 500); await lib.sleep(500);
-        await lib.searchAndOpenFirst(p, 'pc', '重力波'); await lib.sleep(600);
-        await p.evaluate(() => { const r = document.getElementById('ka-results'); if (r) r.style.display = 'none'; });
+        await lib.searchAndFocus(p, 'pc', '23K28479'); await lib.sleep(600);
         await p.screenshot({ path: path.join(dir, 'map2d_pc_flyto_card.png') }); shots.push('map2d_pc_flyto_card.png');
         await p.keyboard.press('Escape'); await lib.sleep(300);
         await p.evaluate(() => Plotly.relayout(plot, { 'xaxis.range': [-8.64, 15.23], 'yaxis.range': [-1.1, 15.25] })); await lib.sleep(1500);
