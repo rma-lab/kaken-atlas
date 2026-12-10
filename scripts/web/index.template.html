@@ -426,7 +426,7 @@ function initHeader() {
                   ['../map3d/', '3D 地図', 'map3d'], ['../globe/', '球面地図', 'globe']].map(function (v, i) {
     var item = v[2] === curView
       ? '<div style="padding:6px 16px;color:' + MUTED + ';white-space:nowrap">' + v[1] + '<span style="font-size:11px">（表示中）</span></div>'
-      : '<a href="' + v[0] + '" style="display:block;padding:6px 16px;color:' + INK + ';text-decoration:none;white-space:nowrap">' + v[1] + '</a>';
+      : '<a href="' + v[0] + '"' + (v[2] ? ' data-view="' + v[2] + '"' : '') + ' style="display:block;padding:6px 16px;color:' + INK + ';text-decoration:none;white-space:nowrap">' + v[1] + '</a>';
     return item + (i === 0 ? '<div style="border-top:1px solid ' + LINE + ';margin:4px 0"></div>' : '');
   }).join('') +
     // 言語切替 JP / EN: 現在の言語を太字、相手側がリンク（同じビューへ。?award= などは引き継ぐ）。控えめに（ユーザ 2026-12-03）
@@ -482,8 +482,15 @@ function initHeader() {
   langA.href = M.alt + location.search;
   langA.style.cssText = 'color:' + MUTED + ';text-decoration:none';
   langA.addEventListener('click', function () {
+    langA.href = M.alt + location.search;  // 検索語・選択中の課題を引き継ぐ（URL は syncUrl で常に最新）
     try { localStorage.setItem('ka-lang', M.lang === 'en' ? 'ja' : 'en'); } catch (_) {}
   });
+  // 他のビューへの移動も検索語・選択中の課題を引き継ぐ（検索したまま 2D↔3D↔球面を見比べたい。ユーザ要望 2026-12-10）。
+  // メニューは狭幅では別の場所にも複製されるので document で委譲する
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[data-view]') : null;
+    if (a) a.href = '../' + a.getAttribute('data-view') + '/' + location.search;
+  }, true);
   if (allLoaded) finishPrefetch();  // 先読みがヘッダー生成より先に終わった場合の取りこぼし
   // メニュー開閉。マウス=ホバー（斜め移動で一瞬外に出ても閉じない350ms猶予）、
   // タッチ=ボタンタップでトグル・外側タップで閉じる
@@ -846,7 +853,19 @@ function renderCard(gid, tr) {
   card.style.borderColor = pointColor(gid, tr);
   card.style.display = 'block';
   // アドレスバーの URL をこの課題のものに（そのままコピーして共有できる）
-  if (row && history.replaceState) history.replaceState(null, '', location.pathname + '?award=' + encodeURIComponent(row[0]));
+  syncUrl();
+}
+
+// アドレスバーの URL を状態に合わせる: ?q=検索語（入力した表記のまま）と ?award=選択中の課題。そのままコピーして共有でき、
+// ビュー・言語の切替リンクもこれを引き継ぐ
+function syncUrl() {
+  if (!history.replaceState) return;
+  var ps = [];
+  if (searchMask && searchText) ps.push('q=' + encodeURIComponent(searchText));
+  var row = selGid !== null && selGid !== undefined ? getRow(selGid) : null;
+  if (row) ps.push('award=' + encodeURIComponent(row[0]));
+  var next = location.pathname + (ps.length ? '?' + ps.join('&') : '');
+  if (next !== location.pathname + location.search) history.replaceState(null, '', next);
 }
 
 function copyText(text) {
@@ -948,7 +967,7 @@ function updateSelectionPos() {
 function clearSelection() {
   if (selGid === null) return;
   selGid = null; selXY = null; card.style.display = 'none'; hideRing();
-  if (history.replaceState && location.search) history.replaceState(null, '', location.pathname);
+  syncUrl();
 }
 
 function openKaken(gid) {
@@ -1268,7 +1287,7 @@ var qClear, qCount;
 var camAnim;
 var NEAR_SPAN;  // 着地の半幅（データ座標）。周辺の島と隣接分野が見える程度
 var rangeAnim;
-var searchQ, searchMask, searchHits;  // 検索語（小文字）、gid ごとの該当フラグ（Uint8Array）、表示中のトレースにある該当数
+var searchQ, searchMask, searchHits, searchText = '';  // 検索語（小文字）、gid ごとの該当フラグ（Uint8Array）、表示中のトレースにある該当数、入力した表記の検索語
 var lassoResummarize;  // initLasso が入れる（囲いがあれば今の検索状態で集計し直す）
 var SEARCH_DIM = is3d ? 'rgb(229,228,222)' : 'rgba(205,204,197,0.3)';  // 背景に近い薄さ（ユーザ指定で白寄りに 2026-12-10）。
 // 該当点は自前のキャンバス層に内容色で一回り大きく描く（2px の点では全体表示で埋もれる。ユーザ指定 2026-12-10）。
@@ -1418,11 +1437,12 @@ function showCount() {  // 件数は入力欄の中の右端に小さく（欄�
 }
 function clearSearch() {
   if (!searchMask) return;
-  searchMask = null; searchQ = ''; searchHits = 0;
+  searchMask = null; searchQ = ''; searchHits = 0; searchText = '';
   showCount();
   searchOverlayUpdate();
   applySearchColors();
   if (lassoResummarize) lassoResummarize();
+  syncUrl();
 }
 
 function traceVisible(ti) {
@@ -1525,7 +1545,8 @@ function animateRange(xr1, yr1, ms) {
 }
 
 function runSearch(q) {
-  q = q.trim().toLowerCase();
+  var raw = q.trim();
+  q = raw.toLowerCase();
   if (!q) { clearSearch(); return; }
   var mask = new Uint8Array(M.n);
   for (var gid = 0; gid < M.n; gid++) {
@@ -1534,7 +1555,8 @@ function runSearch(q) {
     var hay = (row[2] + '、' + row[3] + '、' + row[0] + '、' + catOf(gid, row)).toLowerCase();
     if (hay.indexOf(q) >= 0) mask[gid] = 1;
   }
-  searchQ = q; searchMask = mask;
+  searchQ = q; searchMask = mask; searchText = raw;
+  syncUrl();
   var c = countHits(); searchHits = c.n;
   showCount();           // 件数と強調は先に出す（3D の色の差し替えは 0.9 秒かかるので、その前に 1 フレーム描かせる）
   searchOverlayUpdate();

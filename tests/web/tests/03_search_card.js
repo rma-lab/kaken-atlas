@@ -29,10 +29,11 @@ module.exports = async ({ browser, url, lib }) => {
                canvasAligned: (() => { const c = document.getElementById('ka-hl'); if (!c) return false; const a = c.getBoundingClientRect(), b = plot.getBoundingClientRect(); return Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1 && Math.abs(a.width - b.width) < 2; })(),
                tipMiss: (renderTip(non, M.traces[traceOf[non]]), tip.innerHTML.indexOf('data-miss') >= 0),
                tipHit: (renderTip(hit, M.traces[traceOf[hit]]), tip.innerHTML.indexOf('data-miss') >= 0),
-               count: document.getElementById('ka-q-count').textContent, shown: document.getElementById('ka-q-count').style.display,
+               count: document.getElementById('ka-q-count').textContent, shown: document.getElementById('ka-q-count').style.display, url: location.search,
                focused: document.activeElement === document.getElementById('ka-q'), card: document.getElementById('ka-card').style.display };
     });
     out.push({ name: `${label} Enter まで何も起きない`, ok: !pre.active && pre.count === 'none' });
+    out.push({ name: `${label} 検索すると URL に ?q= が入る`, ok: st.url === '?q=' + encodeURIComponent(Q), info: st.url });
     out.push({ name: `${label} Enter で該当以外が灰色・件数表示`, ok: st.hits > 100 && st.hitCol === st.hitOrig && st.nonCol === st.dim && st.shown === 'block' && st.count.indexOf(String(st.hits).replace(/\B(?=(\d{3})+(?!\d))/g, ',')) === 0 && st.card === 'none', info: JSON.stringify(st) });
     out.push({ name: `${label} 該当点をキャンバス層に強調（トレースは増えない・該当点の位置に描かれている）`, ok: st.nTraces === n0 && st.overlayN === st.hits && st.canvas && st.canvasAligned && st.hlAtHit > 0, info: JSON.stringify({ n0, nTraces: st.nTraces, overlayN: st.overlayN, hlAtHit: st.hlAtHit, canvas: st.canvas, aligned: st.canvasAligned }) });
     out.push({ name: `${label} ツールチップ: 非該当に「検索の該当外」の札、該当には無し`, ok: st.tipMiss && !st.tipHit, info: `miss=${st.tipMiss} hit=${st.tipHit}` });
@@ -59,8 +60,8 @@ module.exports = async ({ browser, url, lib }) => {
     }
     // × で解除 → 元の色
     await p.click('#ka-q-clear'); await lib.sleep(1200);
-    const cl = await p.evaluate(() => { const d = plot._dbgSearch(); const hl = document.getElementById('ka-hl'); const m = colorOf[0].match(/\d+/g); return { active: d.active, col0: plot._dbgPointColor(0), orig0: m.join(',') + ',255', shown: document.getElementById('ka-q-count').style.display, val: document.getElementById('ka-q').value, nTraces: plot.data.length, overlayN: d.overlayN, canvasHidden: !hl || hl.style.display === 'none' }; });
-    out.push({ name: `${label} × で解除（元の色・件数と強調が消える）`, ok: !cl.active && cl.col0 === cl.orig0 && cl.shown === 'none' && cl.val === '' && cl.nTraces === n0 && cl.overlayN === 0 && cl.canvasHidden, info: JSON.stringify(cl) });
+    const cl = await p.evaluate(() => { const d = plot._dbgSearch(); const hl = document.getElementById('ka-hl'); const m = colorOf[0].match(/\d+/g); return { url: location.search, active: d.active, col0: plot._dbgPointColor(0), orig0: m.join(',') + ',255', shown: document.getElementById('ka-q-count').style.display, val: document.getElementById('ka-q').value, nTraces: plot.data.length, overlayN: d.overlayN, canvasHidden: !hl || hl.style.display === 'none' }; });
+    out.push({ name: `${label} × で解除（元の色・件数と強調が消える）`, ok: !cl.active && cl.url === '' && cl.col0 === cl.orig0 && cl.shown === 'none' && cl.val === '' && cl.nTraces === n0 && cl.overlayN === 0 && cl.canvasHidden, info: JSON.stringify(cl) });
     if (view !== 'map2d') { const m2 = await shotMean(); out.push({ name: `${label} 解除で画面の色が戻る（中央の平均色が元に一致）`, ok: dist(m2, m0) < 6, info: JSON.stringify({ before: m0, restored: m2 }) }); }
     // 1 件 → フライ・トゥ＋カード
     const cam0 = await p.evaluate(() => { const s = plot._fullLayout.scene; return s ? JSON.stringify(s._scene.getCamera().eye) : JSON.stringify(plot._fullLayout.xaxis.range); });
@@ -139,6 +140,11 @@ module.exports = async ({ browser, url, lib }) => {
   await lib.ready(p); await lib.sleep(1500);
   const qp = await p.evaluate(() => Object.assign(plot._dbgSearch(), { input: document.getElementById('ka-q').value, count: document.getElementById('ka-q-count').textContent, clear: document.getElementById('ka-q-clear').style.display }));
   out.push({ name: 'en 2D ?q= で開くと絞り込み済み（英語の件数）', ok: qp.active && qp.hits > 100 && qp.input === Q && /matching$/.test(qp.count) && qp.clear === 'block' && p._errors.length === 0, info: JSON.stringify(qp) });
+  // サイトメニューの 3D へのリンクで移っても同じ検索のまま（リンクがクリック時に ?q= を付ける）
+  await Promise.all([p.waitForNavigation({ waitUntil: 'load' }), p.evaluate(() => document.querySelector('a[data-view="map3d"]').click())]);
+  await lib.ready(p); await lib.sleep(2500);
+  const mv = await p.evaluate(() => Object.assign(plot._dbgSearch(), { path: location.pathname, url: location.search, input: document.getElementById('ka-q').value }));
+  out.push({ name: 'en 2D → 3D へ移っても検索が続く（URL の ?q= を引き継ぐ）', ok: /\/en\/map3d\/$/.test(mv.path) && mv.url === '?q=' + encodeURIComponent(Q) && mv.active && mv.hits > 100 && mv.input === Q && p._errors.length === 0, info: JSON.stringify(mv) });
   await p.close();
   return out;
 };
