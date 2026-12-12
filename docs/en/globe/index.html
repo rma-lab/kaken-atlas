@@ -56,7 +56,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     #ka-bar > div { flex-shrink:0; }
     #ka-bar > #ka-q-wrap { flex-shrink:1; }
     #ka-filter-btn, #ka-help-btn, #ka-dai-btn { white-space:nowrap; font-size:12px; }
-    #ka-help-wrap, #ka-color-wrap { display:none !important; }  /* 「操作」「色の見方」はサイトメニュー（羅針盤）の中へ */
+    #ka-help-wrap, #ka-color-wrap { display:none !important; }  /* 「操作」「色の見方」はサイトメニュー（左上のアイコン）の中へ */
     #ka-help-body, #ka-color-body { left:0 !important; right:auto !important; white-space:normal !important; width:calc(100vw - 20px); box-sizing:border-box; }
     .ka-sub { display:none !important; }
   }
@@ -449,7 +449,7 @@ function initHeader() {
     '</div>' +
     '<div id="ka-q-wrap" style="position:relative;flex:0 1 300px;min-width:170px">' +
     '  <form id="ka-q-form" action="." autocomplete="off" style="margin:0">' +
-    '  <input id="ka-q" type="search" placeholder="Loading details…" disabled enterkeyhint="search"' +
+    '  <input id="ka-q" type="search" placeholder="Loading details…" disabled enterkeyhint="search" title="space = AND / OR / -word excludes / &quot;…&quot; for a phrase / /…/ for a regular expression"' +
     '   style="width:100%;box-sizing:border-box;padding:6px 30px 6px 12px;border:1px solid #cfcec7;' +
     '   border-radius:15px;background:#fff;font:12.5px -apple-system,sans-serif;outline:none">' +
     '  </form>' +
@@ -565,13 +565,15 @@ function initHeader() {
     ? (isGlobe ? '<div>Drag: move / Scroll: zoom at the pointer / Double-click: reset view</div>' : '<div>Drag: rotate / Scroll: zoom</div>') +
       '<div>Hover a point: summary / Click: details card / Click the card: KAKEN page</div>' +
       '<div>Click a legend entry: show or hide that area / Double-click: show only that area</div>' +
-      '<div>Type in the search box and press Enter: non-matching projects turn grey (a single match is opened) / ×: clear</div>'
+      '<div>Type in the search box and press Enter: non-matching projects turn grey (a single match is opened) / ×: clear</div>' +
+      '<div>Query syntax: space = AND / OR / -word excludes / "…" for a phrase / /…/ for a regular expression</div>'
     : '<div>Scroll: zoom / Drag: pan</div>' +
       '<div>Double-click: reset view</div>' +
       '<div>Hover a point: summary / Click: details card / Click the card: KAKEN page</div>' +
       '<div>Click a legend entry: show or hide that area / Double-click: show only that area</div>' +
       '<div>Lasso (toolbar): draw around points to summarize them (returns to pan mode when done) While a search is active, only matching projects are counted.</div>' +
       '<div>Type in the search box and press Enter: non-matching projects turn grey (a single match is opened) / ×: clear</div>' +
+      '<div>Query syntax: space = AND / OR / -word excludes / "…" for a phrase / /…/ for a regular expression</div>' +
       '<div>Esc: clear selection</div>';
 }
 
@@ -1284,6 +1286,9 @@ function initTap2d() {
 // ---- 検索（タイトル・キーワード・課題番号の部分一致。Enter で該当以外を灰色にし、該当が 1 件なら飛ぶ。2026-12-10） ----
 // 一覧と逐次検索はやめた（ユーザ仕様）。該当点は元の色のまま、それ以外は SEARCH_DIM。地形は薄く残るので分布が読める。
 // 検索中は、スマホのタップは該当点を優先し、なげなわ集計は該当だけを数える。URL の ?q= で同じ状態を開ける。
+// 検索語の書き方（2026-12-12）: 空白で AND、OR（または |）で OR、先頭の - で除外、"..." で空白を含む句、/.../ で正規表現（i 付き）。
+// OR は AND より強く結ぶ（Google と同じ: 「a b OR c」= a AND (b OR c)）。括弧・フィールド指定はやらない（一般向けの検索欄には過剰）。
+// 比較は NFKC 正規化＋小文字で行う（「ＡＩ」と「AI」、半角カナと全角カナを同一視）。正規表現は正規化後の文字列に対して評価する。
 var qInput;
 var qClear, qCount;
 var camAnim;
@@ -1546,16 +1551,72 @@ function animateRange(xr1, yr1, ms) {
   requestAnimationFrame(step);
 }
 
+function normText(s) { return (s.normalize ? s.normalize('NFKC') : s).toLowerCase(); }
+// 検索語 → 節の配列。節 = AND で結ぶ単位、節の中は OR で結ぶ項の配列。項 = { re: RegExp } か { s: 正規化済みの文字列 }、neg で除外。
+// 返り値 null は不正な正規表現。語の区切りは半角・全角の空白。"..." と /.../ の中の空白は区切らない。
+function parseQuery(raw) {
+  var toks = [], i = 0, n = raw.length;
+  while (i < n) {
+    var ch = raw[i];
+    if (ch === ' ' || ch === '\u3000' || ch === '\t') { i++; continue; }
+    var neg = false;
+    if ((ch === '-' || ch === '\uff0d') && i + 1 < n && raw[i + 1] !== ' ' && raw[i + 1] !== '\u3000') { neg = true; i++; ch = raw[i]; }
+    var j;
+    if (ch === '"' || ch === '\u201c' || ch === '\uff02') {  // 句（閉じ引用符が無ければ末尾まで）
+      j = i + 1; while (j < n && raw[j] !== '"' && raw[j] !== '\u201d' && raw[j] !== '\uff02') j++;
+      var ph = raw.slice(i + 1, j); i = j + 1;
+      if (ph) toks.push({ s: normText(ph), neg: neg });
+      continue;
+    }
+    if (ch === '/' && i + 1 < n) {  // 正規表現。閉じの / は空白の直前か末尾のもの（中の / はそのまま）
+      j = raw.indexOf('/', i + 1);
+      var end = -1;
+      while (j >= 0) { if (j + 1 >= n || raw[j + 1] === ' ' || raw[j + 1] === '\u3000') { end = j; break; } j = raw.indexOf('/', j + 1); }
+      if (end > i + 1) {
+        try { toks.push({ re: new RegExp(raw.slice(i + 1, end), 'i'), neg: neg }); } catch (e) { return null; }
+        i = end + 1; continue;
+      }
+    }
+    j = i; while (j < n && raw[j] !== ' ' && raw[j] !== '\u3000' && raw[j] !== '\t') j++;
+    var w = raw.slice(i, j); i = j;
+    if (w === 'OR' || w === 'or' || w === '|' || w === '｜') { toks.push({ or: true }); continue; }
+    var alts = w.split(/[|｜]/).filter(function (a) { return a; });  // 「a|b」も OR
+    alts.forEach(function (a, k) { if (k) toks.push({ or: true }); toks.push({ s: normText(a), neg: neg }); });
+  }
+  var clauses = [], cur = null, pendOr = false;
+  toks.forEach(function (t) {
+    if (t.or) { pendOr = !!cur; return; }
+    if (pendOr && cur) cur.push(t); else { cur = [t]; clauses.push(cur); }
+    pendOr = false;
+  });
+  return clauses;
+}
+function termHit(t, hay) { return t.re ? t.re.test(hay) : hay.indexOf(t.s) >= 0; }
+function matchClauses(clauses, hay) {
+  for (var c = 0; c < clauses.length; c++) {
+    var cl = clauses[c], ok = false;
+    for (var k = 0; k < cl.length && !ok; k++) { var t = cl[k]; if (termHit(t, hay) !== t.neg) ok = true; }
+    if (!ok) return false;
+  }
+  return true;
+}
+function showSearchError(msg) {  // 不正な正規表現: 絞り込みは解除し、件数の欄に理由を出す（次の実行か × で消える）
+  qCount.textContent = msg; qCount.title = ''; qCount.style.display = 'block';
+  qInput.style.paddingRight = (qCount.offsetWidth + 38) + 'px';
+}
 function runSearch(q) {
   var raw = q.trim();
-  q = raw.toLowerCase();
-  if (!q) { clearSearch(); return; }
+  if (!raw) { clearSearch(); return; }
+  var clauses = parseQuery(raw);
+  if (clauses === null) { clearSearch(); showSearchError('Invalid pattern'); return; }
+  if (!clauses.length) { clearSearch(); return; }
+  q = normText(raw);
   var mask = new Uint8Array(M.n);
   for (var gid = 0; gid < M.n; gid++) {
     var row = getRow(gid);
     if (!row) continue;
-    var hay = (row[2] + '、' + row[3] + '、' + row[0] + '、' + catOf(gid, row)).toLowerCase();
-    if (hay.indexOf(q) >= 0) mask[gid] = 1;
+    var hay = normText(row[2] + '、' + row[3] + '、' + row[0] + '、' + catOf(gid, row));
+    if (matchClauses(clauses, hay)) mask[gid] = 1;
   }
   searchQ = q; searchMask = mask; searchText = raw;
   syncUrl();
@@ -1752,7 +1813,7 @@ function summarizeGids(gids) {
     }
   });
   var html = '<div style="display:flex;align-items:center;gap:10px"><b style="flex:1">Selected: ' + fmt(n) + ' projects</b>' +
-    (searchQ ? '<span style="color:' + MUTED + ';font-size:11.5px"> (search: "' + esc(searchQ) + '")</span>' : '') +
+    (searchQ ? '<span style="color:' + MUTED + ';font-size:11.5px"> (search: "' + esc(searchText) + '")</span>' : '') +
     '<a href="#" id="ka-selclear" style="color:' + MUTED + ';padding:2px 10px;border:1px solid ' + LINE + ';border-radius:12px;' +
     'text-decoration:none;font-size:11.5px">Close ×</a></div>';
   html += '<span style="color:' + SUB + '">Areas:</span> ' + topEntries(dais, 5).map(function (g) {
