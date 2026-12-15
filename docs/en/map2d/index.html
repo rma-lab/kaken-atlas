@@ -58,7 +58,6 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     #ka-filter-btn, #ka-help-btn, #ka-dai-btn { white-space:nowrap; font-size:12px; }
     #ka-help-wrap, #ka-color-wrap { display:none !important; }  /* 「操作」「色の見方」はサイトメニュー（左上のアイコン）の中へ */
     #ka-help-body, #ka-color-body { left:0 !important; right:auto !important; white-space:normal !important; width:calc(100vw - 20px); box-sizing:border-box; }
-    .ka-sub { display:none !important; }
   }
   .ka-yr-th:focus-visible > div { box-shadow:0 0 0 3px rgba(28,92,171,0.3) !important; }
   #ka-loading { position:fixed; inset:0; z-index:2000; background:#fcfcfb;
@@ -449,7 +448,6 @@ function initHeader() {
     '  <span id="ka-home-btn" style="display:flex;align-items:center;gap:8px;cursor:default;white-space:nowrap">' +
     '    <img src="../../icon-192.png" width="24" height="24" alt="Menu" style="display:block;border-radius:6px">' +
     '    <span id="ka-title"><b style="font-size:14.5px">' + M.title + '</b>' +
-    '     <span class="ka-sub" style="color:' + MUTED + ';font-size:12px">' + M.sub + '</span>' +
     '     <span style="color:' + SUB + ';font-size:11px"> ▾</span></span>' +
     '  </span>' +
     '  <div id="ka-home-body" style="display:none;position:absolute;top:100%;left:0;min-width:160px;padding:6px 0;' + PANEL + '">' +
