@@ -96,7 +96,7 @@
     "終わりの年度": "Last year",
     "年度の範囲外": "outside years",
     "<div>左下の「開始年度」: 年度の範囲で絞り込み</div>": "<div>Start year (bottom left): filter by a range of fiscal years</div>",
-    "<div>左下の「開始年度」: つまみで範囲 / 間をつかんで移動 / 棒をクリックでその年度だけ / ▶ で順に再生</div>": "<div>Start year (bottom left): drag the handles for a range / drag between them to shift / click a bar for one year / ▶ plays year by year</div>",
+    "<div>左下の「開始年度」: つまみで範囲 / 間をつかんで移動 / 棒をクリックでその年度だけ / ▶ で順に再生（検索中の残像は演出）</div>": "<div>Start year (bottom left): drag the handles for a range / drag between them to shift / click a bar for one year / ▶ plays year by year (fading trails are a visual effect)</div>",
     "検索の該当外": "not in search",
     "（多いため点の強調は省略）": " (too many to highlight)",
     " 件": " matching",

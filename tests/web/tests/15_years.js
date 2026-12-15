@@ -45,6 +45,13 @@ module.exports = async ({ browser, url, lib }) => {
       out.push({ name: 'PC 2D なげなわは範囲内の該当だけ数え、見出しに年度。パネルはスライダーの上', ok: l.t.startsWith(`選択: ${s.both}件`) && l.t.includes('開始年度 2021–2022') && l.above, info: JSON.stringify(l) });
       await shot(p, 'map2d_lasso'); await p.evaluate(() => closeSelPanel());
     }
+    // 検索中の切替は残像つき: 前の年度だけの点が薄れ、終わると色が本来の状態に戻る（範囲内の該当は元の色、ほかは灰色）
+    const t0 = await p.evaluate(() => { const before = new Set(hlGids); setYears(4, 6); return new Promise((res) => setTimeout(() => { const d = plot._dbgYear().trail; res({ d, out: d && TR.out.every((g) => before.has(g) && yearOut(g)), inn: d && TR.inn.every((g) => !yearOut(g) && textMask[g]) }); }, 500)); });
+    await shot(p, `${view}_trail`); await settle(p);
+    const t1 = await p.evaluate(() => { const g = hlGids[0], o = searchMask.indexOf(0); return { d: plot._dbgYear().trail, grey: TR.grey, n: hlGids.length, hits: searchHits, inC: plot._dbgPointColor(g), inO: colorOf[g].match(/\d+/g).join(',') + ',255', out: plot._dbgPointColor(o) }; });
+    out.push({ name: `${label} 検索中の年度の切替は残像つき、終わると本来の色`, ok: !!t0.d && t0.d[0] > 0 && t0.d[1] > 0 && t0.out && t0.inn && t1.d === null && !t1.grey && t1.n === t1.hits && t1.inC === t1.inO && t1.out === dim, info: JSON.stringify({ t0, t1 }) });
+    // 残像の途中で検索を解除しても残らない
+    await p.evaluate(() => setYears(2, 3)); await lib.sleep(300);
     await p.evaluate(() => resetSearch()); await lib.sleep(700);
     const cl = await p.evaluate(() => ({ on: plot._dbgYear().on, mask: !!searchMask, url: location.search, hl: plot._dbgSearch().overlayN }));
     out.push({ name: `${label} 検索を解除しても年度の範囲は残る`, ok: cl.on && cl.mask && cl.url === '?fy=2021-2022' && cl.hl === 0, info: JSON.stringify(cl) });
