@@ -68,6 +68,7 @@ SITE_URL = "https://rma-lab.github.io/kaken-atlas/"
 # 言語。ja は docs/<view>/、en は docs/en/<view>/（points.bin とシャードは ja 側を参照、HTML だけ別）。2026-12-03
 SITE_LANGS = [s for s in os.environ.get("SITE_LANGS", "ja,en").split(",") if s]
 PLACENAME_MAX_LINE_EN = 16  # 英語の地名の 1 行の文字数の目安。超えたら中央に近い空白で 2 行に折る
+FY_MIN, FY_MAX = 2019, 2025  # 地図に載せる開始年度の範囲（左下の年度スライダー）
 JP_RE = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")
 
 
@@ -157,7 +158,7 @@ def load_frame(coords_path: Path) -> tuple[pl.DataFrame, bool, bool]:
     is_3d = "c2" in coords.columns
     is_globe = "theta" in coords.columns  # 球面 UMAP（reduce --sphere）: 単位球面上の xyz
     corpus = pl.read_parquet(
-        "data/processed/corpus.parquet", columns=["award_number", "kaken_id", "category"]
+        "data/processed/corpus.parquet", columns=["award_number", "kaken_id", "category", "start_fy"]
     )
     titles = pl.read_parquet(  # 英語タイトル補完済み
         "data/interim/awards.parquet", columns=["award_number", "title", "keywords"]
@@ -210,7 +211,8 @@ def quantize(big: pl.DataFrame, dims: list[str]) -> tuple[list[dict], list[np.nd
 
 
 def build_points_bin(big: pl.DataFrame, qarrs: list[np.ndarray]) -> bytes:
-    """points.bin = 量子化座標（軸ごとに連続）＋ gid→uid 対応表（uint32）＋（text モード）点ごとの sRGB 各 1 バイト。
+    """points.bin = 量子化座標（軸ごとに連続）＋ gid→uid 対応表（uint32）＋（text モード）点ごとの sRGB 各 1 バイト
+    ＋開始年度（FY_MIN からの差、1 バイト）。
 
     詳細データ（シャード）は描画順でなく **課題番号順（uid）** で 1 セットだけ持ち、3 ビューで共有する（docs/shards/）。
     各ビューは gid（描画順）→ uid の対応表を points.bin の末尾に同梱する。同じ URL になるのでブラウザキャッシュが
@@ -224,6 +226,9 @@ def build_points_bin(big: pl.DataFrame, qarrs: list[np.ndarray]) -> bytes:
         assert tcj["r"].null_count() == 0, "色表に無い課題がある"
         rgb = np.stack([tcj[c].to_numpy() for c in ("r", "g", "b")], axis=1).astype(np.uint8)
         points_bin += rgb.tobytes()
+    # 開始年度（FY_MIN からの差、各 1 バイト）。基金化の補正で 2018 年度以前になった課題は最初の年度にまとめる
+    assert big["start_fy"].null_count() == 0 and big["start_fy"].max() <= FY_MAX, "開始年度が範囲外"
+    points_bin += (big["start_fy"].clip(lower_bound=FY_MIN) - FY_MIN).to_numpy().astype(np.uint8).tobytes()
     return points_bin
 
 
@@ -441,7 +446,7 @@ def main() -> None:
     manifest = dict(
         n=n, is3d=is_3d, globe=is_globe, shardSize=SHARD_SIZE, nShards=n_shards,
         pointsBytes=len(points_bin), pointsVer=points_ver, shardVer=shard_ver, quant=quant, ktypes=ktypes, cats=cats,
-        traces=traces, catOrder=CATEGORY_ORDER,
+        traces=traces, catOrder=CATEGORY_ORDER, fy=[FY_MIN, FY_MAX],
         shardFirst=shard_first,
         sphereR=GLOBE_SPHERE_R if is_globe else None,
         textColor=POINT_COLOR == "text",

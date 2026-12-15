@@ -86,7 +86,7 @@ module.exports = async ({ browser, url, lib }) => {
       await p.evaluate(() => Plotly.relayout(plot, { 'xaxis.range': [-8.64, 15.23], 'yaxis.range': [-1.1, 15.25] })); await lib.sleep(1200);
       const btn = await p.$('.modebar-btn[data-title="囲って集計（なげなわ）"]'); await btn.click(); await lib.sleep(200);
       await p.mouse.move(300, 200); await p.mouse.down(); for (const [x, y] of [[1200, 200], [1200, 800], [300, 800], [300, 200]]) await p.mouse.move(x, y, { steps: 4 }); await p.mouse.up(); await lib.sleep(800);
-      const panelText = () => p.evaluate(() => { let t = ''; document.querySelectorAll('div').forEach((x) => { if (x.style.position === 'fixed' && x.style.bottom === '14px') t = x.textContent; }); return t; });
+      const panelText = () => p.evaluate(() => { let t = ''; document.querySelectorAll('div').forEach((x) => { if (x.id === 'ka-sel') t = x.textContent; }); return t; });
       const t1 = await panelText(); const hits = await p.evaluate(() => plot._dbgSearch().hits);
       out.push({ name: 'PC 2D 検索中のなげなわは該当だけ数える', ok: t1.indexOf(`選択: ${String(hits).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}件`) === 0 && t1.indexOf(`（検索「${Q}」に該当）`) > 0, info: t1.slice(0, 50) });
       // タップ判定: 該当点の近く（灰色の点の方が近い位置）でも該当点を返す
