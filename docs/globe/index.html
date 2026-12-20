@@ -59,7 +59,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     #ka-help-wrap, #ka-color-wrap { display:none !important; }  /* 「操作」「色の見方」はサイトメニュー（左上のアイコン）の中へ */
     #ka-help-body, #ka-color-body { left:0 !important; right:auto !important; white-space:normal !important; width:calc(100vw - 20px); box-sizing:border-box; }
   }
-  .ka-yr-th:focus-visible > div { box-shadow:0 0 0 3px rgba(28,92,171,0.3) !important; }
+  .ka-yr-y:focus-visible, #ka-yr-play:focus-visible { outline:2px solid rgba(28,92,171,0.55); outline-offset:-3px; border-radius:14px; }
   #ka-loading { position:fixed; inset:0; z-index:2000; background:#fcfcfb;
     display:flex; flex-direction:column; align-items:center; justify-content:center;
     gap:14px; font:14px -apple-system,sans-serif; color:#0b0b0b; }
@@ -70,6 +70,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     background:#fcfcfb; border:1px solid #e1e0d9; border-radius:8px;
     box-shadow:0 3px 12px rgba(0,0,0,.1); padding:8px 14px;
     font:12px -apple-system,sans-serif; color:#52514e; display:none; }
+  @media (max-width: 640px) { #ka-phase2 { bottom:64px; } }  /* 狭幅では下端に年度の札がある */
   #ka-bar2-wrap { width:180px; height:5px; background:#e1e0d9; border-radius:3px;
     overflow:hidden; margin-top:5px; }
   #ka-bar2 { height:100%; width:0%; background:#1c5cab; transition:width .3s; }
@@ -574,7 +575,7 @@ function initHeader() {
       '<div>凡例クリック: 大区分の表示切替 / ダブルクリック: その大区分だけ表示</div>' +
       '<div>検索欄に語を入れて Enter: 該当以外を灰色に（1 件なら飛ぶ） / ×: 解除</div>' +
       '<div>検索の書き方: 空白で AND / OR / -語 で除外 / "…" で句 / /…/ で正規表現</div>' +
-      '<div>左下の「開始年度」: つまみで範囲 / 間をつかんで移動 / 棒をクリックでその年度だけ / ▶ で順に再生（検索中の残像は演出）</div>'
+      '<div>左下の年度（開始年度）: 押すとその年度だけ / なぞると範囲 / 選んだ年度をつかんでなぞると、1 年度なら移動・複数年なら伸び縮み / ▶ で順に再生（検索中の残像は演出）</div>'
     : '<div>スクロール: 拡大縮小 / ドラッグ: 移動</div>' +
       '<div>ダブルクリック: 全体表示に戻る</div>' +
       '<div>点にホバー: 概要 / クリック: 詳細カード / カードをクリック: KAKENページ</div>' +
@@ -582,7 +583,7 @@ function initHeader() {
       '<div>ツールバーのなげなわ: 囲って集計（囲い終えると移動モードに戻る。検索中は該当だけ数える）</div>' +
       '<div>検索欄に語を入れて Enter: 該当以外を灰色に（1 件なら飛ぶ） / ×: 解除</div>' +
       '<div>検索の書き方: 空白で AND / OR / -語 で除外 / "…" で句 / /…/ で正規表現</div>' +
-      '<div>左下の「開始年度」: つまみで範囲 / 間をつかんで移動 / 棒をクリックでその年度だけ / ▶ で順に再生（検索中の残像は演出）</div>' +
+      '<div>左下の年度（開始年度）: 押すとその年度だけ / なぞると範囲 / 選んだ年度をつかんでなぞると、1 年度なら移動・複数年なら伸び縮み / ▶ で順に再生（検索中の残像は演出）</div>' +
       '<div>Esc: 選択解除</div>';
 }
 
@@ -930,7 +931,6 @@ function placeCard(cx, cy) {  // 点（画面座標）と重ならない位置�
 }
 
 function selectPoint(gid, cx, cy) {
-  yearOpen(false);  // 狭幅: 下端のカードと重なるので年度は札に戻す
   if (!is3d) { var pj = projected(gid); cx = pj[0]; cy = pj[1]; }  // 2Dは点の正確な位置に吸着
   selGid = gid; selXY = [cx, cy];
   var tr = M.traces[traceOf[gid]];
@@ -1717,7 +1717,7 @@ function initSearch() {
 // 検索語だけの該当が textMask、年度と合わせた「色を残す点」が searchMask（描画・当たり判定・集計は searchMask だけを見る）。
 // 操作: 両端のつまみで範囲、間をつかむと幅を保って移動、棒のクリックでその年度だけ（もう一度で全期間）、つまみは矢印キーでも動く。URL は ?fy=2021-2023
 var textMask = null, yearOf = null, yr0 = 0, yr1 = 0, YR_N = 0;  // yearOf: gid → M.fy[0] からの差。yr0〜yr1 は両端を含む
-var yrPanel, yrPill, yrArea, yrTimer = null, yrCounts = null;
+var yrPanel, yrArea, yrTimer = null, yrCounts = null;
 function yearOn() { return !!yearOf && (yr0 > 0 || yr1 < YR_N - 1); }
 function yearOut(g) { return yearOn() && (yearOf[g] < yr0 || yearOf[g] > yr1); }
 function yearText() { var a = M.fy[0] + yr0, b = M.fy[0] + yr1; return a === b ? String(a) : a + '–' + b; }
@@ -1727,32 +1727,27 @@ function buildMask() {  // 検索と年度の両方を満たす点。どちら�
   for (var g = 0; g < M.n; g++) if (yearOf[g] >= yr0 && yearOf[g] <= yr1 && (!textMask || textMask[g])) m[g] = 1;
   return m;
 }
-var YR_INK = SUB, YR_BTN = '#1c5cab', yrHover = null, yrPlay = null;  // 棒とつまみは墨色（地図の色は研究内容の意味を持つので、どの分野とも紛れない色）、押せるものはリンクと同じ青（2026-12-15 ユーザ決定）。マウスを載せた棒、再生のタイマー
-function yearHead() {  // 見出し。棒にマウスを載せている間はその年度と件数（年度の目盛りは置かない。2026-12-15 ユーザ決定）
-  var i, sum = 0; for (i = yr0; i <= yr1; i++) sum += yrCounts[i];
-  document.getElementById('ka-yr-range').textContent = yrHover === null ? yearText() : M.fy[0] + yrHover;
-  document.getElementById('ka-yr-n').textContent = fmt(yrHover === null ? sum : yrCounts[yrHover]) + '件';
-}
-function yearRender() {  // 棒の高さ・範囲・見出し
+var YR_INK = SUB, YR_BTN = '#1c5cab', yrPlay = null, YR_CW = 46;  // 棒とつまみは墨色（地図の色は研究内容の意味を持つので、どの分野とも紛れない色）、押せるものはリンクと同じ青（2026-12-15 ユーザ決定）。再生のタイマー、年度 1 つの幅 px
+// 年度の札（2026-12-20 ユーザ決定。Google Earth Timelapse の年の並びが手本）: 年度の文字そのものを押す・なぞる。7 年度しかないので、つまみ・横棒・見出しは
+// 置かない。選んだ範囲は墨色の札、全期間は淡い帯。件数の棒は検索中だけ文字の上に出る（検索なしでは 7 本がほぼ同じ高さで何も語らない）。
+function yearRender() {
   if (!yrArea) return;
   var vis = M.traces.map(function (t, ti) { return t.k === 'd' && traceVisible(ti); }), c = new Array(YR_N).fill(0), i;
   for (var g = 0; g < M.n; g++) if (vis[traceOf[g]] && (!textMask || textMask[g])) c[yearOf[g]]++;
   yrCounts = c;
-  var top = Math.max.apply(null, c.concat([1])), bars = yrArea.querySelectorAll('.ka-yr-bar');
+  var top = Math.max.apply(null, c.concat([1])), on = yearOn(), ys = yrArea.querySelectorAll('.ka-yr-y'), bars = yrArea.querySelectorAll('.ka-yr-bar');
   for (i = 0; i < YR_N; i++) {
-    bars[i].style.height = (c[i] ? Math.max(2, c[i] / top * 26) : 0) + 'px';
-    bars[i].style.background = i >= yr0 && i <= yr1 ? YR_INK : '#d9d8d1';
+    var inR = i >= yr0 && i <= yr1;
+    ys[i].style.color = !on ? SUB : inR ? '#fff' : '#a5a49c'; ys[i].style.fontWeight = on && inR ? 600 : 400;
+    ys[i].setAttribute('aria-pressed', on && inR ? 'true' : 'false'); ys[i].title = (M.fy[0] + i) + ': ' + fmt(c[i]) + '件';
+    bars[i].style.height = (textMask && c[i] ? Math.max(1.5, c[i] / top * 12) : 0) + 'px';
+    bars[i].style.background = inR ? YR_INK : '#d9d8d1';
   }
-  var L = yr0 / YR_N * 100, R = (yr1 + 1) / YR_N * 100, th = yrArea.querySelectorAll('.ka-yr-th'), sel = yrArea.querySelector('#ka-yr-sel');
-  sel.style.left = L + '%'; sel.style.width = (R - L) + '%';
-  th[0].style.left = L + '%'; th[1].style.left = R + '%';
-  th[0].setAttribute('aria-valuenow', M.fy[0] + yr0); th[1].setAttribute('aria-valuenow', M.fy[0] + yr1);
-  yearHead();
-  document.getElementById('ka-yr-all').style.visibility = yearOn() ? 'visible' : 'hidden';
-  if (yrPill) {
-    yrPill.textContent = '開始年度' + ' ' + yearText();
-    yrPill.style.color = yearOn() ? YR_BTN : SUB; yrPill.style.borderColor = yearOn() ? YR_BTN : LINE;
-  }
+  document.getElementById('ka-yr-bars').style.height = textMask ? '14px' : '0';
+  var sel = document.getElementById('ka-yr-sel');
+  sel.style.left = yr0 * YR_CW + 'px'; sel.style.width = (yr1 - yr0 + 1) * YR_CW + 'px'; sel.style.background = on ? YR_INK : '#f0efea';
+  document.getElementById('ka-yr-all').style.display = on ? 'block' : 'none';
+  yearLayout(); setTimeout(yearLayout, 260);  // 棒の出入り（0.2 秒）で札の高さが変わった後にも
 }
 // 再生: 今の幅を保って 1 年度ずつ進み、最後の年度で止まる。全期間からは 1 年度ずつ、最後まで行った後は最初から
 function yearPlay(on) {
@@ -1770,7 +1765,7 @@ function yearPlay(on) {
     else step();
   }
   var playing = yrPlay !== null;
-  b.innerHTML = '<svg width="13" height="13" viewBox="0 0 10 10" style="display:block"><path fill="#fff" stroke="#fff" stroke-width="1.1" stroke-linejoin="round" d="' +
+  b.innerHTML = '<svg width="14" height="14" viewBox="0 0 10 10" style="display:block"><path fill="' + YR_BTN + '" stroke="' + YR_BTN + '" stroke-width="1.1" stroke-linejoin="round" d="' +
     (playing ? 'M2 1.2H3.4V8.8H2Z M6.6 1.2H8V8.8H6.6Z' : 'M2.4 1L8.8 5L2.4 9Z') + '"/></svg>';
   b.title = playing ? '停止' : '年度を順に再生'; b.setAttribute('aria-label', b.title);
 }
@@ -1843,103 +1838,76 @@ function setYears(a, b, delay) {  // a〜b（両端を含む添字）。delay ms
   yr0 = a; yr1 = b; yearRender();
   clearTimeout(yrTimer); yrTimer = setTimeout(yearCommit, delay || 0);
 }
-function yearLayout() {  // なげなわの集計パネルは年度の枠の上に出す
-  var el = yrPanel.style.display === 'none' ? yrPill : yrPanel;
-  if (el && selPanel) selPanel.style.bottom = (window.innerHeight - el.getBoundingClientRect().top + 8) + 'px';
-}
-function yearOpen(on) {  // 狭幅だけ: 左下の札 ⇄ スライダー
-  if (!yrPill) return;
-  if (!on) yearPlay(false);
-  yrPanel.style.display = on ? 'flex' : 'none'; yrPill.style.display = on ? 'none' : 'block';
-  yearLayout();
+function yearLayout() {  // なげなわの集計パネルは年度の札の上に出す
+  if (yrPanel && selPanel) selPanel.style.bottom = (window.innerHeight - yrPanel.getBoundingClientRect().top + 8) + 'px';
 }
 function initYear() {
   if (!yearOf) return;
+  if (narrow) YR_CW = Math.max(30, Math.min(40, Math.floor((window.innerWidth - 112) / YR_N)));  // 狭幅でも 7 年度と「全期間」が 1 行に収まる幅
   yrPanel = document.createElement('div'); yrPanel.id = 'ka-year';
-  yrPanel.style.cssText = 'position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:990;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 28px);' +
-    'box-sizing:border-box;padding:9px 18px 4px 12px;user-select:none;-webkit-user-select:none;' + PANEL +
-    ';background:rgba(255,255,255,0.95);border-color:#ecebe6;border-radius:14px;box-shadow:0 4px 20px rgba(40,50,90,0.13)';
-  var cols = '', i, aw = M.lang === 'en' ? 270 : 232;
-  for (i = 0; i < YR_N; i++) cols += '<div style="flex:1;display:flex;align-items:flex-end;justify-content:center"><div class="ka-yr-bar" style="width:6px;border-radius:3px;transition:height .25s,background .15s"></div></div>';
-  var thumb = function (k, label) {
-    return '<div class="ka-yr-th" data-h="' + k + '" role="slider" tabindex="0" aria-label="' + label + '" aria-valuemin="' + M.fy[0] + '" aria-valuemax="' + M.fy[1] + '"' +
-      ' style="position:absolute;top:22px;width:22px;height:24px;margin-left:-11px;cursor:ew-resize;touch-action:none;outline:none">' +
-      '<div style="position:absolute;left:5px;top:6px;width:12px;height:12px;box-sizing:border-box;border-radius:50%;background:#fff;border:2px solid ' + YR_INK + '"></div></div>';
-  };
+  yrPanel.setAttribute('role', 'group'); yrPanel.setAttribute('aria-label', '開始年度'); yrPanel.title = '開始年度';
+  yrPanel.style.cssText = 'position:fixed;left:' + (narrow ? 8 : 14) + 'px;bottom:calc(' + (narrow ? 10 : 14) + 'px + env(safe-area-inset-bottom));z-index:990;display:flex;align-items:flex-end;' +
+    'box-sizing:border-box;padding:0 8px 0 4px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;' + PANEL +
+    ';background:rgba(255,255,255,0.94);border-color:#ecebe6;border-radius:21px;box-shadow:0 3px 14px rgba(40,50,90,0.11)';
+  var bars = '', ys = '', i;
+  for (i = 0; i < YR_N; i++) {
+    bars += '<div style="width:' + YR_CW + 'px;display:flex;justify-content:center;align-items:flex-end"><div class="ka-yr-bar" style="width:' + Math.round(YR_CW * 0.48) + 'px;border-radius:1.5px;transition:height .25s,background .15s"></div></div>';
+    ys += '<div class="ka-yr-y" data-i="' + i + '" role="button" tabindex="0" style="width:' + YR_CW + 'px;height:30px;line-height:30px;text-align:center;font-size:' + (narrow ? 11.5 : 12) + 'px;outline:none;transition:color .15s">' + (M.fy[0] + i) + '</div>';
+  }
   yrPanel.innerHTML =
-    '<button id="ka-yr-play" type="button" style="flex:none;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:' + YR_BTN + ';cursor:pointer;display:flex;align-items:center;justify-content:center"></button>' +
-    '<div style="flex:0 1 auto;width:' + aw + 'px;min-width:0"><div style="display:flex;align-items:baseline;gap:5px;white-space:nowrap;line-height:18px"><b id="ka-yr-range" style="font-size:13.5px"></b>' +
-    '<span style="color:' + SUB + ';font-size:11px">' + '年度開始' + '</span><span id="ka-yr-n" style="color:' + MUTED + ';font-size:11px;flex:1;margin-left:3px"></span>' +
-    '<a href="#" id="ka-yr-all" style="color:' + YR_BTN + ';text-decoration:none;font-size:11px">全期間</a></div>' +
-    '<div id="ka-yr-area" style="position:relative;height:42px;margin-top:3px;touch-action:none;cursor:pointer">' +
-    '<div style="display:flex;height:28px">' + cols + '</div>' +
-    '<div style="position:absolute;left:0;right:0;top:32px;height:4px;border-radius:2px;background:#e4e3dd;pointer-events:none"></div>' +
-    '<div id="ka-yr-sel" style="position:absolute;top:32px;height:4px;border-radius:2px;background:' + YR_INK + ';pointer-events:none"></div>' +
-    thumb(0, '始めの年度') + thumb(1, '終わりの年度') + '</div></div>' +
-    (narrow ? '<span id="ka-yr-close" style="align-self:flex-start;color:' + MUTED + ';font-size:17px;line-height:1;padding:2px 0 6px 2px;cursor:pointer">×</span>' : '');
+    '<button id="ka-yr-play" type="button" style="flex:none;width:34px;height:42px;padding:0 0 0 4px;border:0;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;touch-action:manipulation"></button>' +
+    '<div id="ka-yr-area" style="position:relative;padding:6px 0;touch-action:none;cursor:pointer">' +
+    '<div id="ka-yr-bars" style="display:flex;align-items:flex-end;height:0;overflow:hidden;transition:height .2s;pointer-events:none">' + bars + '</div>' +
+    '<div style="position:relative;height:30px"><div id="ka-yr-sel" style="position:absolute;top:1px;height:28px;border-radius:14px;transition:left .15s,width .15s,background .15s;pointer-events:none"></div>' +
+    '<div style="position:relative;display:flex">' + ys + '</div></div></div>' +
+    '<a href="#" id="ka-yr-all" style="display:none;height:42px;line-height:42px;padding:0 6px 0 9px;color:' + YR_BTN + ';text-decoration:none;font-size:11.5px;white-space:nowrap">全期間</a>';
   document.body.appendChild(yrPanel);
   yrArea = document.getElementById('ka-yr-area');
-  if (narrow) {
-    yrPill = document.createElement('div'); yrPill.id = 'ka-yr-pill';
-    yrPill.style.cssText = 'user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;position:fixed;left:10px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:990;' + PANEL + ';padding:5px 12px;border-radius:16px;cursor:pointer';
-    document.body.appendChild(yrPill);
-    yrPill.addEventListener('click', function () { clearSelection(); yearOpen(true); });
-    document.getElementById('ka-yr-close').addEventListener('click', function () { yearOpen(false); });
-  }
   document.getElementById('ka-yr-all').addEventListener('click', function (e) { e.preventDefault(); yearPlay(false); setYears(0, YR_N - 1); });
   yearPlay(false);  // ボタンの絵
   document.getElementById('ka-yr-play').addEventListener('click', function () { yearPlay(yrPlay === null); });
   document.addEventListener('visibilitychange', function () { if (document.hidden && yrPlay !== null) yearPlay(false); });
-  var dr = null;  // ドラッグ中: {id, mode: 0|1（つまみ）|'move', x, a, b, moved}
+  function colAt(x) { var r = yrArea.getBoundingClientRect(); return Math.max(0, Math.min(YR_N - 1, Math.floor((x - r.left) / r.width * YR_N))); }
+  function one(c) { if (yr0 === c && yr1 === c) setYears(0, YR_N - 1); else setYears(c, c); }  // その年度だけ ⇄ 全期間
+  var dr = null;  // なぞっている間: {id, c0（押した年度）, moved, mv（1 年度だけ選んでいてその年度をつかんだとき true。年度をずらす）, an（複数年の範囲の中をつかんだとき、動かない側の端。つかんだ側の端が伸び縮みする。なければ null）}。2026-12-20 ユーザ決定: 1 年度は移動、複数年は拡大縮小
   yrArea.addEventListener('pointerdown', function (e) {
     if (dr || e.button) return;
-    yearPlay(false); yrHover = null; yearHead();
-    var th = e.target.closest('.ka-yr-th');
-    dr = { id: e.pointerId, mode: th ? +th.getAttribute('data-h') : 'move', x: e.clientX, a: yr0, b: yr1, moved: false };
-    var c = colAt(e.clientX);
-    dr.grab = c >= yr0 && c <= yr1;  // 範囲の内側をつかんだときだけ移動できる
+    yearPlay(false);
+    var c0 = colAt(e.clientX);
+    var inR = yearOn() && c0 >= yr0 && c0 <= yr1, rc = yrArea.getBoundingClientRect(), f = (e.clientX - rc.left) / rc.width * YR_N;
+    dr = { id: e.pointerId, c0: c0, moved: false, mv: inR && yr0 === yr1, an: inR && yr1 > yr0 ? (f < (yr0 + yr1 + 1) / 2 ? yr1 : yr0) : null };
     try { yrArea.setPointerCapture(e.pointerId); } catch (_) {}
-    if (th) th.focus({ preventScroll: true });
     e.preventDefault();
   });
-  function colAt(x) { var r = yrArea.getBoundingClientRect(); return Math.max(0, Math.min(YR_N - 1, Math.floor((x - r.left) / r.width * YR_N))); }
   yrArea.addEventListener('pointermove', function (e) {
-    if (!dr) {  // ドラッグ中でなければ、マウスを載せた棒の年度と件数を見出しに
-      var hc = e.pointerType === 'mouse' && !e.target.closest('.ka-yr-th') ? colAt(e.clientX) : null;
-      if (hc !== yrHover) { yrHover = hc; yearHead(); }
-      return;
-    }
-    if (e.pointerId !== dr.id) return;
-    var r = yrArea.getBoundingClientRect(), dx = e.clientX - dr.x;
-    if (Math.abs(dx) > 4) dr.moved = true;
+    if (!dr || e.pointerId !== dr.id) return;
+    var c = colAt(e.clientX);
+    if (c !== dr.c0) dr.moved = true;
     if (!dr.moved) return;
-    var d = Math.round(dx / r.width * YR_N);
-    if (dr.mode === 0) setYears(Math.min(dr.a + d, dr.b), dr.b, 180);
-    else if (dr.mode === 1) setYears(dr.a, Math.max(dr.b + d, dr.a), 180);
-    else if (dr.grab) { d = Math.max(-dr.a, Math.min(YR_N - 1 - dr.b, d)); setYears(dr.a + d, dr.b + d, 180); }
+    if (dr.mv) setYears(c, c, 180);  // 選んだ 1 年度をつかんだ: その年度をずらす
+    else if (dr.an !== null) setYears(Math.min(dr.an, c), Math.max(dr.an, c), 180);  // 複数年の範囲の中をつかんだ: 近い側の端が伸び縮み
+    else setYears(Math.min(dr.c0, c), Math.max(dr.c0, c), 180);  // 範囲の外から: 押した年度からなぞった年度まで
   });
   function up(e) {
     if (!dr || e.pointerId !== dr.id) return;
     var q = dr; dr = null;
-    if (!q.moved && q.mode === 'move' && e.type === 'pointerup') {  // 棒のクリック: その年度だけ ⇄ 全期間
-      var c = colAt(e.clientX);
-      if (yr0 === c && yr1 === c) setYears(0, YR_N - 1); else setYears(c, c);
-    } else if (yrTimer) yearCommit();  // 離したらすぐ反映
+    if (!q.moved && e.type === 'pointerup') { if (e.shiftKey && yearOn()) setYears(Math.min(yr0, q.c0), Math.max(yr1, q.c0)); else one(q.c0); }  // Shift を足すと範囲を広げる
+    else if (yrTimer) yearCommit();  // 離したらすぐ反映
   }
-  yrArea.addEventListener('pointerleave', function () { if (!dr && yrHover !== null) { yrHover = null; yearHead(); } });
   yrArea.addEventListener('pointerup', up);
   yrArea.addEventListener('pointercancel', up);
-  yrArea.addEventListener('keydown', function (e) {
-    var h = e.target.getAttribute && e.target.getAttribute('data-h'), d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
-    if (h === null || !d) return;
+  yrArea.addEventListener('keydown', function (e) {  // Enter・空白でその年度、Shift を足すと範囲を広げる。左右で隣の年度へ
+    var t = e.target.closest('.ka-yr-y'); if (!t) return;
+    var i = +t.getAttribute('data-i'), d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (d) { var n = yrArea.querySelector('.ka-yr-y[data-i="' + (i + d) + '"]'); if (n) n.focus(); e.preventDefault(); return; }
+    if (e.key !== 'Enter' && e.key !== ' ') return;
     e.preventDefault(); yearPlay(false);
-    if (h === '0') setYears(Math.min(yr0 + d, yr1), yr1, 180); else setYears(yr0, Math.max(yr1 + d, yr0), 180);
+    if (e.shiftKey && yearOn()) setYears(Math.min(yr0, i), Math.max(yr1, i)); else one(i);
   });
   // URL の ?fy=2021-2023（または ?fy=2021）
   var m = /^(\d{4})(?:-(\d{4}))?$/.exec(new URLSearchParams(location.search).get('fy') || '');
   if (m) setYears(+m[1] - M.fy[0], +(m[2] || m[1]) - M.fy[0], 300);
   yearRender();
-  if (narrow) yearOpen(false); else yearLayout();
   window.addEventListener('resize', function () { setTimeout(yearLayout, 120); });
   plot.on('plotly_restyle', yearRender);  // 種目・大区分の切替で件数が変わる
   plot._dbgYear = function () { return { a: M.fy[0] + yr0, b: M.fy[0] + yr1, on: yearOn(), counts: yrCounts, pending: !!yrTimer || !!TR.timer, trail: trOn() && TR.out ? [TR.out.length, TR.inn.length] : null, playing: yrPlay !== null }; };  // 検証用
