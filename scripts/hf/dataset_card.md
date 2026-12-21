@@ -26,14 +26,15 @@ configs:
 
 # KAKEN-ATLAS Embeddings
 
-> **v1.1 (2026-11-17)**: `start_fy` corrected for 8,923 projects and four columns added. Embeddings and coordinates are unchanged.
-> See [Changes](#changes). Pin a version with `revision="v1.0"` / `revision="v1.1"`.
+> **v2.0 (2026-12-21)**: FY2026 projects added (206,078 → {{N}} rows). Everything was recomputed: embeddings, coordinates,
+> colors and place names all differ from v1.x, and the row set and order changed. See [Changes](#changes).
+> Pin a version with `revision="v2.0"`; the previous data stay available as `revision="v1.1"`.
 
 Text embeddings and map coordinates for **{{N}} Japanese research grants** (KAKENHI, Grants-in-Aid for Scientific Research,
-projects starting in fiscal years 2019–2025). This is the data behind the interactive map of science
+projects starting in fiscal years 2019–2026). This is the data behind the interactive map of science
 **[KAKEN-ATLAS](https://rma-lab.github.io/kaken-atlas/)** ([source code](https://github.com/rma-lab/kaken-atlas)).
 
-科研費の採択課題 {{N}} 件（2019〜2025 年度開始）の**文章埋め込みと地図座標**です。インタラクティブな学術地図
+科研費の採択課題 {{N}} 件（2019〜2026 年度開始）の**文章埋め込みと地図座標**です。インタラクティブな学術地図
 [KAKEN-ATLAS](https://rma-lab.github.io/kaken-atlas/) の元データで、GPU がなくてもクラスタリングや近傍探索を追試できます。
 日本語の説明は[後半](#日本語)にあります。
 
@@ -87,28 +88,33 @@ Row order is identical in every file, and `award_number` is a unique key.
 | `period_start_fy_raw` | Start year as written in the KAKEN record of the current award number. Differs from `start_fy` for 8,923 projects. Kept for traceability only |
 | `old_award_numbers` | Earlier award numbers of the same project (e.g. `["23H03791"]` for `23K28479`), when the project was renumbered. Empty list otherwise |
 | `n_tokens` | Length of the embedded text in Ruri v3 tokens (median 168, max 661) |
-| `umap2d_x`, `umap2d_y` | 2D UMAP (cosine, n_neighbors=15, min_dist=0.1, seed=42) |
+| `umap2d_x`, `umap2d_y` | 2D UMAP (cosine, n_neighbors=15, min_dist=0.1, seed=42), initialized from the v1 layout and rigidly aligned to it |
 | `umap3d_x/y/z` | 3D UMAP, same settings |
-| `sphere_x/y/z`, `sphere_theta`, `sphere_phi` | Spherical UMAP (`output_metric="haversine"`, min_dist=0, spread=0.3); xyz on the unit sphere |
+| `sphere_x/y/z`, `sphere_theta`, `sphere_phi` | Spherical UMAP (`output_metric="haversine"`, min_dist=0, spread=0.5); xyz on the unit sphere |
 | `color_r/g/b` | Content-derived color used on the map (sRGB) |
 | `color_hue_deg`, `color_agreement` | Position on the fitted ring (hue angle) and how consistent the neighboring ring nodes are (0–1; low = between fields) |
-| `place_coarse_id`, `place_coarse` | Region of the 2D density landscape (42 regions) and its two-keyword name (the reference labels; the map displays a one-level-more-abstract name written by an LLM from the abstracts of each region) |
-| `place_fine_id`, `place_fine` | Finer regions (129); `null` name = region too small to be named, id 0 = unassigned |
+| `place_coarse_id`, `place_coarse` | Region of the 2D density landscape (39 regions) and its two-keyword name (the reference labels; the map displays a one-level-more-abstract name written by an LLM from the abstracts of each region) |
+| `place_fine_id`, `place_fine` | Finer regions (125); `null` name = region too small to be named, id 0 = unassigned |
 | `nn1_cosine_distance`, `nn15_mean_cosine_distance` | Cosine distance to the nearest / mean of the 15 nearest projects in the 768-d space |
 
 ## How it was made
 
-1. **Data**: 238,997 records (FY2018–2025) fetched from the KAKEN OpenSearch API. The corpus keeps projects whose KAKEN record
-   starts in FY2019–2025, excludes declined ones, and requires the abstract written at the time of award ({{N}} projects).
+1. **Data**: 268,844 records (FY2018–2026) fetched from the KAKEN OpenSearch API in December 2026. The corpus keeps projects
+   that start in FY2019–2026, excludes declined ones, and requires the abstract written at the time of award ({{N}} projects).
    FY2018 is excluded because only outcome abstracts exist for it; mixing proposal text and report text would bias the space.
    **Start year**: when a running project was converted from a subsidy-type to a fund-type grant (e.g. 基盤研究(B) in FY2023,
    JSPS fellowships in FY2021), KAKEN issued a new award number and the record's period starts at the conversion year.
-   `start_fy` therefore takes the earlier of the record's start year and the first year attached to the old award number,
-   which recovers the true start for 8,923 projects (28 of them began in FY2017–2018 and are kept).
+   `start_fy` therefore takes the earlier of the record's start year and the first year attached to the old award number.
+   The corpus is filtered on this corrected year (the 28 projects that actually began in FY2017–2018 were kept in v1.x and are dropped in v2.0).
 2. **Embedding**: `cl-nagoya/ruri-v3-310m` (ModernBERT-Ja), empty prefix (semantic encoding), L2 normalization.
-   Computed on one NVIDIA A40 of the JAIST HAKUSAN cluster in 29 minutes.
-3. **Dimensionality reduction**: UMAP on cosine distance, fixed seed. The spherical version optimizes great-circle distance
-   directly (it is not a flat map wrapped on a sphere).
+   All {{N}} texts were embedded again for v2.0 (Apple M5 Ultra, MPS, 27 minutes). For texts that did not change, the vectors
+   agree with v1.x to a cosine of 0.9999995 or more (v1.x was computed on an NVIDIA A40).
+3. **Dimensionality reduction**: UMAP on cosine distance, fixed seed. To keep the map recognizable across versions, the 2D and 3D
+   layouts of v2.0 start from the v1 coordinates (a new project starts at the mean position of its 15 nearest v1 projects in
+   the 768-d space) and are rigidly aligned to the v1 map afterwards; the median displacement of the 205,604 common projects
+   is 1% of the map width in 2D. The spherical version optimizes great-circle distance directly (it is not a flat map wrapped
+   on a sphere) and was rebuilt from scratch with spread 0.5 (0.3 in v1.x), which shrinks the empty "oceans" from 40% to 11%
+   of the area; sphere coordinates are therefore unrelated to v1.x.
 4. **Color**: a closed ring (ring-shaped self-organizing map, 198 nodes) is fitted in the 768-d space; hue = position on the ring,
    saturation = agreement of neighboring nodes. Mean cosine between a project and its nearest node is 0.886.
 5. **Place names**: peaks of the smoothed 2D density; regions by watershed on the inverted density; two keywords per region chosen
@@ -144,6 +150,12 @@ The embedding model Ruri v3 is Apache-2.0. The code of KAKEN-ATLAS is MIT.
 
 ## Changes
 
+- **v2.0 (2026-12-21)** — FY2026 added; {{N}} projects (v1.1: 206,078). KAKEN was fetched again for all years and every
+  derived quantity was recomputed, so **rows, row order, embeddings, coordinates, colors, place regions and nearest-neighbor
+  distances all differ from v1.x** (join on `award_number`; 205,604 projects are common). The corpus is now filtered on the
+  corrected `start_fy` (28 projects that began before FY2019 are no longer included). Titles of projects applied for in
+  English are now part of the embedded text (they were missing for about 2,100 projects in v1.x). 2D/3D coordinates stay
+  close to v1.x; the sphere was rebuilt with spread 0.5. Use `revision="v1.1"` for the previous data.
 - **v1.1 (2026-11-17)** — `start_fy` corrected for 8,923 projects (4.3%). In v1.0 it was read from the KAKEN record of the
   current award number, which for projects renumbered at the conversion to fund-type grants is the conversion year, not the
   true start: 7,707 基盤研究(B) projects that began in FY2019–2023 appeared as FY2024, and 1,153 JSPS fellowships that began in
@@ -157,7 +169,7 @@ The embedding model Ruri v3 is Apache-2.0. The code of KAKEN-ATLAS is MIT.
 ```bibtex
 @misc{kaken_atlas_embeddings_2026,
   author       = {Ogi, Takayuki},
-  title        = {KAKEN-ATLAS Embeddings: text embeddings and map coordinates of Japanese research grants (FY2019--2025)},
+  title        = {KAKEN-ATLAS Embeddings: text embeddings and map coordinates of Japanese research grants (FY2019--2026)},
   year         = {2026},
   publisher    = {Hugging Face},
   howpublished = {\url{https://huggingface.co/datasets/rma-lab/kaken-atlas-embeddings}},
@@ -167,7 +179,7 @@ The embedding model Ruri v3 is Apache-2.0. The code of KAKEN-ATLAS is MIT.
 
 ## Acknowledgments
 
-This work was supported by JSPS KAKENHI Grant Number 26K15524. The embeddings were computed on the HAKUSAN cluster of the
+This work was supported by JSPS KAKENHI Grant Number 26K15524. The v1.x embeddings were computed on the HAKUSAN cluster of the
 Japan Advanced Institute of Science and Technology (JAIST). Comments and corrections are welcome at
 [GitHub Issues](https://github.com/rma-lab/kaken-atlas/issues).
 
@@ -177,7 +189,7 @@ Japan Advanced Institute of Science and Technology (JAIST). Comments and correct
 
 ### これは何か
 
-科研費の採択課題 {{N}} 件（2019〜2025 年度開始、不採択を除く、採択時の研究概要があるもの）について、
+科研費の採択課題 {{N}} 件（2019〜2026 年度開始、不採択を除く、採択時の研究概要があるもの）について、
 **タイトル＋キーワード＋採択時概要**を日本語埋め込みモデル Ruri v3（`cl-nagoya/ruri-v3-310m`、768 次元、接頭辞なし、L2 正規化）で
 ベクトルにしたものと、そこから作った地図の座標・色・地名です。学術地図 [KAKEN-ATLAS](https://rma-lab.github.io/kaken-atlas/) の元データです。
 
@@ -188,7 +200,7 @@ Japan Advanced Institute of Science and Technology (JAIST). Comments and correct
 
 - `metadata/`: 1 課題 1 行。課題番号、KAKEN の URL、タイトル（和文と公式英題）、キーワード、種目、領域の親課題番号、大区分、小区分コード、
   年度（`start_fy` が開始年度。`period_start_fy_raw` は KAKEN の記録上の値、`old_award_numbers` は基金化前の旧課題番号）、2D・3D・球面の座標、
-  点の色（色相と合意度）、地名の山域（42 と 129 の 2 階層）とキーワード地名（基準の語。サイトの表示は各山域の概要を LLM が読んで付けた名前）、768 次元での最近傍距離。
+  点の色（色相と合意度）、地名の山域（39 と 125 の 2 階層）とキーワード地名（基準の語。サイトの表示は各山域の概要を LLM が読んで付けた名前）、768 次元での最近傍距離。
 - `embeddings/`: 課題番号と 768 次元ベクトル（float32、L2 正規化済み）。4 分割。行順は `metadata` と同じです。
 - `extras/`: 地名の JSON、色の凡例、色の輪のノード（198 × 768）。
 
@@ -201,6 +213,12 @@ Japan Advanced Institute of Science and Technology (JAIST). Comments and correct
 
 ### 更新履歴
 
+- **v2.0（2026-12-21）** — 2026 年度の採択課題を加え、{{N}} 件になりました（v1.1 は 206,078 件）。KAKEN を全年度で取り直し、
+  すべてを計算し直したため、**行の集合・行順・埋め込み・座標・色・地名の山域・最近傍距離のすべてが v1.x と異なります**
+  （突き合わせは `award_number` で。共通は 205,604 件）。コーパスは補正後の開始年度で絞るようにしました（実際の開始が 2018 年度以前の
+  28 件を外しました）。英語で応募された課題の題名が埋め込みの文章に入るようになりました（v1.x では約 2,100 件で欠けていました）。
+  2D・3D の座標は v1 の座標を初期値にして v1 の地図に重ねてあり、共通の課題の移動は中央値で地図の幅の 1% です。
+  球面は spread 0.5 で作り直したので v1.x とは対応しません。以前のデータは `revision="v1.1"` で取得できます。
 - **v1.1（2026-11-17）** — 開始年度 `start_fy` を 8,923 件（4.3%）で訂正しました。v1.0 では現在の課題番号の記録にある研究期間の開始年を
   使っていましたが、補助金から基金に移行した継続課題（令和 5 年度補正予算による基盤研究(B) の基金化など）は新しい課題番号が付番され、
   記録上の期間が移行年度から始まるため、2019〜2023 年度開始の基盤研究(B) 7,707 件が 2024 年度開始に、2019〜2021 年度開始の
@@ -221,5 +239,5 @@ KAKEN の[利用規程](https://support.nii.ac.jp/kaken/about/terms)（CC BY 4.0
 
 ### 謝辞
 
-本研究は JSPS 科研費 基盤研究(C) 26K15524 の助成を受けています。埋め込みの計算には北陸先端科学技術大学院大学（JAIST）の
+本研究は JSPS 科研費 基盤研究(C) 26K15524 の助成を受けています。v1.x の埋め込みの計算には北陸先端科学技術大学院大学（JAIST）の
 計算機 HAKUSAN を利用しました。ご意見や誤りの指摘は [GitHub の Issues](https://github.com/rma-lab/kaken-atlas/issues) へお寄せください。

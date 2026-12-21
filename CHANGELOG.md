@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### データ
+- Hugging Face のデータセット `rma-lab/kaken-atlas-embeddings` を v2.0 に更新（235,398 件、タグ v2.0。以前のデータは `revision="v1.1"`）。
+  最近傍距離の表 `knn_dist.parquet` は `knn50.npz` から作り直した
+
 ## [v2.0] — 2026-12-21
 
 FY2026 の採択課題を加え、取得から地図まで全段を作り直した。2025 年度までの旧版（v1.18）は https://rma-lab.github.io/kaken-atlas/v1/ に残した。
