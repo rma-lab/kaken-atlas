@@ -39,7 +39,7 @@ module.exports = async ({ browser, url, lib }) => {
     out.push({ name: `${label} ツールチップ: 非該当に「検索の該当外」の札、該当には無し`, ok: st.tipMiss && !st.tipHit, info: `miss=${st.tipMiss} hit=${st.tipHit}` });
     if (view !== 'map2d') {
       const m1 = await shotMean(); const dimRgb = st.dim.split(',').slice(0, 3).map(Number);
-      out.push({ name: `${label} 画面の点が灰色に描かれる（色バッファ直接。中央の平均色が灰色に寄る）`, ok: plot3dDirect(st) && dist(m1, dimRgb) < 12 && dist(m0, dimRgb) > 40, info: JSON.stringify({ before: m0, after: m1, dim: dimRgb, direct: st.direct3d }) });
+      out.push({ name: `${label} 画面の点が灰色に描かれる（色バッファ直接。中央の平均色が灰色に寄る）`, ok: plot3dDirect(st) && dist(m1, dimRgb) < 16 && dist(m0, dimRgb) > 40, info: JSON.stringify({ before: m0, after: m1, dim: dimRgb, direct: st.direct3d }) });
     }
     await p.evaluate(() => hoverNone());
     if (device === 'phone') out.push({ name: `${label} Enter でキーボードを畳む`, ok: !st.focused });

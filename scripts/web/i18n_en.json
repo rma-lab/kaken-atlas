@@ -107,7 +107,7 @@
   },
   "sub": "FY{y0}–{y1} · {n} projects",
   "og_desc": {
-    "base": "{n} KAKENHI grant projects (FY2019–2025) laid out by the semantic similarity of their abstracts. ",
+    "base": "{n} KAKENHI grant projects (FY{y0}–{y1}) laid out by the semantic similarity of their abstracts. ",
     "2D": "2D map with search, filters and lasso summaries.",
     "3D": "3D map.",
     "globe": "Spherical map (globe)."

@@ -1,10 +1,11 @@
 """awards.parquet から埋め込み用コーパス（corpus.parquet）を構築する。
 
 フィルタ条件（確定事項、CLAUDE.md 参照）:
-- 開始年度 2019〜2025（2018年度は採択時概要が無いため除外。2026-08決定）。
-  **絞り込みは parse 時の生の開始年度（period_start_fy_raw）で行う。** 基金化の付け替えで
-  start_fy を補正しても（2026-11、8,923 件）行の集合と順序を変えないため（embeddings.parquet と
-  行対応している）。補正後に 2018 年度以前となる課題も採択時概要があるので残す。
+- 開始年度 2019〜2026（2018年度は採択時概要が無いため除外。2026-08決定）。
+  **絞り込みは補正後の開始年度 start_fy で行う（2026-12、v2.0）。** 基金化で付け替えられた継続課題は
+  periodOfAward の開始年（period_start_fy_raw）が新しく見えるが、実際の開始が 2018 年度以前のものは外す（28 件）。
+  生の開始年度も範囲内であることを併せて課す（v1 までは生の開始年度だけで絞っていた。行の集合を embeddings と
+  揃えるためだったが、v2.0 で埋め込みを全件計算し直したので不要になった）。
 - declined（不採択）を除外。それ以外のステータス（granted/project_closed/
   discontinued 等）は実際に採択された課題なので残す。
 - 採択時概要（abstract_initial）があるもののみ。
@@ -33,7 +34,7 @@ DEFAULT_OUT = DATA_PROCESSED / "corpus.parquet"
 
 TOKENIZER_MODEL = "cl-nagoya/ruri-v3-310m"
 START_FY_MIN = 2019
-START_FY_MAX = 2025
+START_FY_MAX = 2026
 
 # 下流（クラスタリング・指標計算）で使う属性列。テキスト系以外は awards.parquet
 # から award_number で引けるが、頻用するものは持ち回る。
@@ -53,12 +54,13 @@ CARRY_COLUMNS = [
 ]
 
 
-def build_corpus(awards: pl.DataFrame) -> pl.DataFrame:
+def build_corpus(awards: pl.DataFrame, fy_max: int = START_FY_MAX) -> pl.DataFrame:
     """確定フィルタを適用し、埋め込みテキスト列 text を組み立てる。"""
-    fy_col = "period_start_fy_raw" if "period_start_fy_raw" in awards.columns else "start_fy"
+    raw_col = "period_start_fy_raw" if "period_start_fy_raw" in awards.columns else "start_fy"
     carry = [c for c in CARRY_COLUMNS if c in awards.columns]
     filtered = awards.filter(
-        pl.col(fy_col).is_between(START_FY_MIN, START_FY_MAX),
+        pl.col(raw_col).is_between(START_FY_MIN, fy_max),
+        pl.col("start_fy").is_between(START_FY_MIN, fy_max),
         # ne_missing: null（ステータス欠損）を落とさず declined のみ除外する
         pl.col("status_code").ne_missing("declined"),
         pl.col("abstract_initial").is_not_null(),
@@ -105,10 +107,14 @@ def main(argv: list[str] | None = None) -> None:
         "--check-order", action="store_true",
         help="既存の出力と award_number の並びが完全一致することを検査（埋め込みとの行対応の保護）",
     )
+    ap.add_argument(
+        "--fy-max", type=int, default=START_FY_MAX,
+        help="開始年度の上限（既定は現行の地図の最終年度。データ更新時に上げる）",
+    )
     args = ap.parse_args(argv)
 
     awards = pl.read_parquet(args.in_path)
-    corpus = build_corpus(awards)
+    corpus = build_corpus(awards, fy_max=args.fy_max)
     print(f"フィルタ後: {corpus.height:,} 件（元 {awards.height:,} 件）")
 
     if args.check_order or args.keep_embedded_text:

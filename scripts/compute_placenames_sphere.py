@@ -9,7 +9,7 @@
   6) 大きすぎる山域（内部に峰のない裾野の広い山）は位置で区画に分け、区画ごとに名付ける
 球面の配置は 2D とは別の UMAP なので、2D の地名は流用できない。公式区分は使わない。
 
-入力:  data/processed/umapsphere_nn15_md0.0_sp0.3.parquet（単位球面上の c0,c1,c2）、data/interim/awards.parquet（keywords）
+入力:  data/processed/umapsphere_nn15_md0.0_sp0.5.parquet（単位球面上の c0,c1,c2）、data/interim/awards.parquet（keywords）
 出力:  data/processed/placenames_sphere.json            … 地図サイト用（各階層の峰の xyz・件数・語）
        data/interim/placenames_basins_sphere.parquet    … 課題ごとの山域 id（階層ごと）
 
@@ -36,7 +36,7 @@ from compute_placenames import (  # noqa: E402
     AWARDS, GAMMA, MASK_REL, MIN_N, N_WORDS, PEAK_REL, STOP_WORDS, feature_words, normalize_word,
 )
 
-COORDS = Path("data/processed/umapsphere_nn15_md0.0_sp0.3.parquet")
+COORDS = Path("data/processed/umapsphere_nn15_md0.0_sp0.5.parquet")
 OUT_JSON = Path("data/processed/placenames_sphere.json")
 OUT_BASINS = Path("data/interim/placenames_basins_sphere.parquet")
 

@@ -34,7 +34,7 @@ import polars as pl
 
 MODEL = "claude-opus-5"
 PRICE = {"claude-opus-5": (5.0, 25.0), "claude-sonnet-5": (2.0, 10.0)}  # $/M tokens (入力, 出力)
-PROMPT_VERSION = "2026-09-18b"
+PROMPT_VERSION = "2026-12-21"  # 総称を避ける一言を追加（ローカル LLM の試行で「固体地球科学」などが出たため）
 K_BY_LEVEL = [25, 15]
 MAX_CHARS = 600   # 1 課題の本文の上限（概要が長いものを切る）
 # 地名に許す文字: ひらがな・カタカナ・漢字・英数字と少数の記号。試行でキリル文字が混入した（「代謝медицина」）ので検査して再試行
@@ -116,7 +116,8 @@ def build_prompt(place: dict, texts: list[str], n_total: int, level: int, n_plac
         "- 日本語で 4〜12 文字の名詞句。領域全体を一段抽象化して表す（例: 「がんの免疫療法」「脱炭素の材料化学」「地域社会と災害」）。"
         "個々の専門用語を「・」で並べるのは避ける\n"
         "- 領域内の大半の課題を包含し、かつ隣の領域と区別がつく程度に具体的\n"
-        "- 公式の審査区分の名称（「医歯薬学」「人文学」「工学」など）をそのまま名前にしない\n"
+        "- 公式の審査区分の名称（「医歯薬学」「人文学」「工学」など）をそのまま名前にしない。"
+        "学問分野の総称（「固体地球科学」「機能性材料化学」など）で済ませず、この領域が何を扱っているかが分かる語を入れる\n"
         "- 英語名（2〜5 語）と、その名前にした根拠を 1 文\n"
         "- 課題が 2 つ以上の異なる主題に分かれていて 1 つの名前では無理があるときは mixed を true にし、sub_themes に主題を挙げる。"
         "その場合、name_ja と name_en は**最も件数の多い主題だけ**の名前にする（主題を「と」で連結した名前にしない）\n"
@@ -152,6 +153,50 @@ def call(client, model: str, prompt: str) -> tuple[dict, dict]:
     return out, usage
 
 
+LOCAL_FORMAT = ('\n\n回答は次の JSON だけを出力してください（前後に文章を書かない）:\n'
+                '{"name_ja": "日本語の地名", "name_en": "English name", "rationale": "根拠を 1 文", "mixed": false, "sub_themes": []}')
+
+
+def call_local(base_url: str, model: str, prompt: str) -> tuple[dict, dict]:
+    """OpenAI 互換のローカルサーバ（mlx_lm.server など）で命名する。検査と再試行は call() と同じ。2026-12-21"""
+    import urllib.request
+
+    usage = dict(input=0, output=0)
+    messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt + LOCAL_FORMAT}]
+    out, bad = {}, ["応答なし"]
+    for attempt in range(3):
+        req = urllib.request.Request(base_url.rstrip("/") + "/chat/completions",
+                                     json.dumps(dict(model=model, messages=messages, max_tokens=8000)).encode(),
+                                     {"Content-Type": "application/json"})
+        r = json.loads(urllib.request.urlopen(req, timeout=1800).read())
+        u = r.get("usage", {})
+        usage["input"] += u.get("prompt_tokens", 0); usage["output"] += u.get("completion_tokens", 0)
+        text = re.sub(r"<think>.*?</think>", "", r["choices"][0]["message"].get("content") or "", flags=re.S)
+        found = re.findall(r"\{[^{}]*\}", text, flags=re.S)
+        bad = []
+        try:
+            out = json.loads(found[-1])
+            out = dict(name_ja=str(out.get("name_ja", "")), name_en=str(out.get("name_en", "")), rationale=str(out.get("rationale", "")),
+                       mixed=bool(out.get("mixed", False)), sub_themes=[str(x) for x in (out.get("sub_themes") or [])])
+        except Exception:
+            out = dict(name_ja="", name_en="", rationale="", mixed=False, sub_themes=[])
+            bad.append("JSON として読めません")
+        if not bad and not JA_OK.match(out["name_ja"] or ""):
+            bad.append("name_ja に日本語以外の文字が含まれています")
+        if not bad and not (4 <= len(out["name_ja"]) <= 14):
+            bad.append("name_ja は 4〜12 文字にしてください")
+        if not bad and "・" in out["name_ja"]:
+            bad.append("name_ja で用語を「・」で並べないでください")
+        if not bad:
+            out["attempts"] = attempt + 1
+            return out, usage
+        messages = messages[:2] + [{"role": "assistant", "content": text[-2000:]},
+                                   {"role": "user", "content": "前回の回答に問題があります: " + "。".join(bad) + "。同じ JSON 形式で直してください。"}]
+    out["attempts"] = 3
+    out["rationale"] = "WARN: " + "; ".join(bad) + " | " + out.get("rationale", "")
+    return out, usage
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--map", choices=["2d", "sphere"], required=True)
@@ -162,6 +207,8 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--parent", type=Path, default=None, help="粗い階層の LLM 命名 JSON（細かい階層に親の名前を渡す）")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--base-url", default=None,
+                    help="OpenAI 互換のローカルサーバで命名する（例: http://127.0.0.1:8081/v1）。順に 1 件ずつ呼び、途中経過を *.partial.json に保存して再開できる")
     ap.add_argument("--retry-errors", action="store_true", help="保存済み JSON のうち ERROR/WARN の場所だけ呼び直して差し替える（クレジット切れの続きなど）")
     args = ap.parse_args()
     k = args.k or K_BY_LEVEL[min(args.level, len(K_BY_LEVEL) - 1)]
@@ -209,17 +256,38 @@ def main() -> None:
         print(prompt[:3000]); print(f"...\n[{len(jobs)} か所, 先頭のプロンプト {len(prompt):,} 文字]")
         return
 
-    load_env()
-    import anthropic
-    client = anthropic.Anthropic()
+    partial_path = out_path.with_suffix(".partial.json")
+    done: dict[int, dict] = {}
+    if args.base_url:
+        import urllib.request
+        client = None
+        ids = json.loads(urllib.request.urlopen(args.base_url.rstrip("/") + "/models", timeout=30).read())["data"]
+        local_model = ids[0]["id"]
+        if args.model == MODEL:
+            args.model = Path(local_model).name
+        args.workers = 1
+        if partial_path.exists() and not args.limit:
+            done = {r["id"]: r for r in json.loads(partial_path.read_text(encoding="utf-8"))}
+            print(f"途中経過から再開: {len(done)} か所は済み")
+    else:
+        load_env()
+        import anthropic
+        client = anthropic.Anthropic()
 
     def run(job):
         p, picks, prompt = job
+        if p["id"] in done:
+            return done[p["id"]]
         try:
-            out, usage = call(client, args.model, prompt)
+            out, usage = call_local(args.base_url, local_model, prompt) if args.base_url else call(client, args.model, prompt)
         except Exception as e:  # 1 件の失敗で全体を止めない
             out, usage = dict(name_ja="", name_en="", rationale=f"ERROR: {e}", mixed=False, sub_themes=[]), dict(input=0, output=0)
-        return dict(id=p["id"], n=p["n"], words=p["words"], parent=parent_name.get(p["id"]), sample=picks, usage=usage, **out)
+        res = dict(id=p["id"], n=p["n"], words=p["words"], parent=parent_name.get(p["id"]), sample=picks, usage=usage, **out)
+        if args.base_url and not args.limit:
+            done[p["id"]] = res
+            partial_path.write_text(json.dumps(list(done.values()), ensure_ascii=False), encoding="utf-8")
+            print(f"  [{len(done)}/{len(jobs)}] {res['n']:>6} {'・'.join(res['words'])} → {res['name_ja']}", flush=True)
+        return res
 
     with ThreadPoolExecutor(max_workers=args.workers) as ex:
         results = list(ex.map(run, jobs))
@@ -236,6 +304,7 @@ def main() -> None:
                    usage=dict(input=tin, output=tout, cost_usd=round(cost, 3)), places=results)
     if not args.limit:
         out_path.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
+        partial_path.unlink(missing_ok=True)
     print(f"{len(results)} か所 | tokens in {tin:,} / out {tout:,} | 約 ${cost:.2f} | {'→ ' + str(out_path) if not args.limit else '（--limit のため保存せず）'}\n")
     print(f"{'件数':>6}  {'キーワード地名':<28} {'LLM の地名':<16} {'英語':<34} 備考")
     for r in results:

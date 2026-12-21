@@ -8,6 +8,9 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..');
 const DOCS = process.env.KA_DOCS ? path.resolve(process.env.KA_DOCS) : path.join(ROOT, 'docs');
 const OUT = path.join(__dirname, 'out');
+// 件数と最終年度（データを更新したらここを直す。別のデータで試すときは環境変数で上書き）
+const N = +(process.env.KA_N || 235398);
+const FY_MAX = +(process.env.KA_FY_MAX || 2026);
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const GL_ARGS = process.env.KA_GL === 'swiftshader'
   ? ['--use-gl=swiftshader', '--enable-unsafe-swiftshader']
@@ -65,4 +68,4 @@ async function searchAndFocus(p, device, query) {
   return await p.evaluate(() => plot._dbgSearch().hits === 1);
 }
 
-module.exports = { ROOT, DOCS, OUT, sleep, serve, launch, open, plotted, ready, hideChrome, aspect, cardState, searchAndFocus, puppeteer };
+module.exports = { ROOT, DOCS, N, FY_MAX, OUT, sleep, serve, launch, open, plotted, ready, hideChrome, aspect, cardState, searchAndFocus, puppeteer };

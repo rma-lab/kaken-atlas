@@ -5,7 +5,7 @@ rw=500・st ページングで全件取得する。1クエリの取得上限は 
 
 使い方:
     uv run python -m kaken_atlas.fetch --years 2023 --max-pages 1 --rw 20  # 試し取得
-    uv run python -m kaken_atlas.fetch --years 2018-2025                   # 全件取得
+    uv run python -m kaken_atlas.fetch --years 2018-2026                   # 全件取得
 
 注意: rw は 20/50/100/200/500 のみ有効。それ以外の値は API がエラーを返さず
 黙って totalResults=0 を返す（2026-07-17 検証済み）。
@@ -28,7 +28,7 @@ USER_AGENT = "kaken-atlas/0.1 (https://github.com/takayuki1997/kaken-atlas)"
 VALID_RW = (20, 50, 100, 200, 500)
 MAX_ST = 200_000
 MIN_YEAR = 2018  # 小区分306は2018年度の審査区分改革で導入。それ以前は対象外。
-DEFAULT_OUTDIR = DATA_RAW / "opensearch"
+DEFAULT_OUTDIR = DATA_RAW / "opensearch_2026-12"  # 2026-12 に全年度を取り直した。旧 data/raw/opensearch は v1 の地図の元（2026-07 取得）
 RETRIES = 3
 
 
@@ -149,7 +149,7 @@ def parse_years(spec: str) -> list[int]:
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description="KAKEN opensearch API から生XMLを取得する")
     ap.add_argument(
-        "--years", default="2018-2025", help="対象年度（例: 2023, 2018-2025, 2018,2020）"
+        "--years", default="2018-2026", help="対象年度（例: 2023, 2018-2025, 2018,2020）"
     )
     ap.add_argument("--rw", type=int, default=500, choices=VALID_RW, help="1ページの件数")
     ap.add_argument(

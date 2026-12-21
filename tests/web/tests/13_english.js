@@ -22,9 +22,9 @@ module.exports = async ({ browser, url, lib }) => {
       n: M.n, colors: colorOf.length,
     };
   });
-  out.push({ name: 'en 2D 読み込み（点・色・カード）', ok: st.n === 206078 && st.colors === st.n && st.card && p._errors.length === 0, info: `n=${st.n} errors=${p._errors.length}` });
+  out.push({ name: 'en 2D 読み込み（点・色・カード）', ok: st.n === lib.N && st.colors === st.n && st.card && p._errors.length === 0, info: `n=${st.n} errors=${p._errors.length}` });
   out.push({ name: 'en カードの KAKEN リンクは英語ページ', ok: st.kaken === `https://kaken.nii.ac.jp/en/grant/KAKENHI-PROJECT-${AWARD}/`, info: st.kaken });
-  out.push({ name: 'en lang=en・題・副題', ok: st.lang === 'en' && st.mlang === 'en' && /Map 2D/.test(st.title) && /FY2019–2025/.test(st.sub), info: `${st.title} / ${st.sub}` });
+  out.push({ name: 'en lang=en・題・副題', ok: st.lang === 'en' && st.mlang === 'en' && /Map 2D/.test(st.title) && new RegExp(`FY2019–${lib.FY_MAX}`).test(st.sub), info: `${st.title} / ${st.sub}` });
   out.push({ name: 'en ヘッダー・操作・読み込み表示に日本語なし', ok: !JP.test(st.bar) && !JP.test(st.help) && !JP.test(st.load), info: (st.bar + st.help + st.load).match(JP) ? 'JP found' : '' });
   out.push({ name: 'en 種目・大区分ラベルに日本語なし', ok: !JP.test(st.cats) && !JP.test(st.labels) && /Unclassified/.test(st.dai), info: st.cats.slice(0, 60) });
   out.push({ name: 'en 地名は英語名', ok: /[A-Za-z]/.test(st.pn) && !JP.test(st.pn), info: st.pn.slice(0, 60) });
@@ -44,7 +44,7 @@ module.exports = async ({ browser, url, lib }) => {
     await lib.ready(p); await lib.sleep(300);
     const r = await p.evaluate(() => { const txt = (id) => { const e = document.getElementById(id); return e ? e.textContent : ''; };
       return { n: M.n, lang: M.lang, bar: txt('ka-bar').replace(txt('ka-color-body'), '') }; });
-    out.push({ name: `en ${view} 読み込み・日本語なし`, ok: r.n === 206078 && r.lang === 'en' && !JP.test(r.bar) && p._errors.length === 0, info: `errors=${p._errors.length}` });
+    out.push({ name: `en ${view} 読み込み・日本語なし`, ok: r.n === lib.N && r.lang === 'en' && !JP.test(r.bar) && p._errors.length === 0, info: `errors=${p._errors.length}` });
     await p.close();
   }
   // 3) 入口ページ: JP / EN の切替、記憶した言語への移動、英語の入口（見出しは SVG）

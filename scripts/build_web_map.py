@@ -68,7 +68,7 @@ SITE_URL = "https://rma-lab.github.io/kaken-atlas/"
 # 言語。ja は docs/<view>/、en は docs/en/<view>/（points.bin とシャードは ja 側を参照、HTML だけ別）。2026-12-03
 SITE_LANGS = [s for s in os.environ.get("SITE_LANGS", "ja,en").split(",") if s]
 PLACENAME_MAX_LINE_EN = 16  # 英語の地名の 1 行の文字数の目安。超えたら中央に近い空白で 2 行に折る
-FY_MIN, FY_MAX = 2019, 2025  # 地図に載せる開始年度の範囲（左下の年度スライダー）
+FY_MIN, FY_MAX = 2019, int(os.environ.get("FY_MAX", "2026"))  # 地図に載せる開始年度の範囲（左下の年度スライダー）
 JP_RE = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")
 
 
@@ -344,7 +344,7 @@ def localize_manifest(manifest: dict, lang: str, view: str, is_3d: bool, is_glob
         if tr.get("cat"):
             tr["cat"] = cats_en[tr["cat"]]
     m["title"] = I18N["title"][kind]
-    m["sub"] = I18N["sub"].format(y0=2019, y1=2025, n=f"{m['n']:,}")
+    m["sub"] = I18N["sub"].format(y0=FY_MIN, y1=FY_MAX, n=f"{m['n']:,}")
     pn = load_placenames(is_3d, is_globe, "en")
     if pn:
         m["placenames"] = pn
@@ -383,11 +383,11 @@ def render_html(manifest: dict, out_dir: Path, is_3d: bool, is_globe: bool, lang
     view = view or out_dir.name
     kind = view_kind(is_3d, is_globe)
     if lang == "ja":
-        og_desc = (f"科研費の採択課題 {n:,}件（2019–2025年度）を研究概要の意味の近さで並べた"
+        og_desc = (f"科研費の採択課題 {n:,}件（{FY_MIN}–{FY_MAX}年度）を研究概要の意味の近さで並べた"
                    + ("球面地図（地球儀）。" if is_globe else ("3D 地図。" if is_3d else "2D 地図。検索・絞り込み・なげなわ集計。")))
         template, root, points, og_path, locale = TEMPLATE, "../", "points.bin", view, "ja_JP"
     else:
-        og_desc = I18N["og_desc"]["base"].format(n=f"{n:,}") + I18N["og_desc"][kind]
+        og_desc = I18N["og_desc"]["base"].format(n=f"{n:,}", y0=FY_MIN, y1=FY_MAX) + I18N["og_desc"][kind]
         template, root, points, og_path, locale = TEMPLATE_EN, "../../", f"../../{view}/points.bin", f"en/{view}", "en_US"
     alt_links = "\n".join(f'<link rel="alternate" hreflang="{hl}" href="{SITE_URL}{path}">' for hl, path in
                           (("ja", f"{view}/"), ("en", f"en/{view}/"), ("x-default", f"{view}/")))
@@ -452,7 +452,7 @@ def main() -> None:
         textColor=POINT_COLOR == "text",
         colorLegend=dict(sectors=color_legend["sectors"]) if color_legend else None,
         title=f"科研費 学術地図 {'球面' if is_globe else ('3D' if is_3d else '2D')}",
-        sub=f"2019–2025年度・{n:,}件",
+        sub=f"{FY_MIN}–{FY_MAX}年度・{n:,}件",
     )
     placenames = load_placenames(is_3d, is_globe)
     if placenames:

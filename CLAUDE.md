@@ -37,27 +37,29 @@
 - `data/raw/` ＝ 取得した生データ（不変・git 除外）、`data/interim/` ＝ 前処理途中、`data/processed/` ＝ 成果物。
 - 秘密情報（appid 等）は `.env`（git 除外）。
 
-## データパイプライン（取得・パース済み：2026-07-17）
-- 取得：`uv run python -m kaken_atlas.fetch`（2018–2025年度・238,997件 → `data/raw/opensearch/<年度>/`、計9.6GB）。
+## データパイプライン（v2.0＝2026-12-21 に全段を作り直し。v1 の取得・パースは 2026-07-17）
+- 取得：`uv run python -m kaken_atlas.fetch`（2018–2026年度・268,844件 → `data/raw/opensearch_2026-12/<年度>/`。2026-12 に全年度を取り直した。
+  v1 の地図の元は `data/raw/opensearch/`＝2026-07 取得の 2018–2025年度・238,997件、9.6GB。消さない）。
   取得済みページは自動スキップ（再実行安全）。**注意：`rw` は 20/50/100/200/500 のみ。仕様外の値は API がエラーを返さず黙って0件を返す。**
 - パース：`uv run python -m kaken_atlas.parse` → `data/interim/awards.parquet`。
   パース時はフィルタしない（declined 除外・小区分絞り込み等は `status_code`・`shokubun_codes` 列で下流にて）。
   **開始年度 `start_fy` は旧課題番号で補正する（2026-11-16）**: 基金化で付け替えられた継続課題（基盤B 7,707 件ほか計 8,923 件）は
   新番号の別レコードで `periodOfAward` が基金としての期間になるため、`min(periodOfAward 開始年, 旧番号の participate の最初の年)` を取る。
   生の値は `period_start_fy_raw`、旧番号は `old_award_numbers`。同時に親課題 `parent_award`/`parent_title`（学術変革領域）と公式英題 `title_en` も持つ。
-  種目×年度の件数が前年の 2 倍を超えると警告（再発防止）。**コーパスの絞り込みは `period_start_fy_raw` で行い、行の集合と順序を変えない**
-  （embeddings と行対応。`corpus --check-order --keep-embedded-text` で検査しつつ再生成）。**注意**: 英語で応募された 2,098 件は
-  埋め込み時（2026-08-10）の text に題名が入っていない（題名の英語 summary からの補完は 08-28 に追加）。corpus.parquet の text は埋め込み時のものを
-  保持し、差分は `data/interim/corpus_text_drift.parquet`。次回の埋め込み更新（X 版上げ）で解消する。
+  種目×年度の件数が前年の 2 倍を超えると警告（再発防止）。**コーパスの絞り込みは補正後の `start_fy` で行う（v2.0 から）**。
+  付け替えられた継続課題は KAKEN 上で 1 レコード（新番号、旧番号は `old_award_numbers`）なので二重には数えない。実際の開始が 2018 年度以前の 28 件は外す。
+  v1 では生の開始年度で絞り、英語で応募された 2,098 件の埋め込み text に題名が入っていなかったが、v2.0 の全件再埋め込みで解消した。
 - **採択時の研究概要（`abstract_initial`）は2019年度採択分から**しか存在しない。2018年度開始課題は
   成果概要（`abstract_achievement`）のみ → **埋め込みコーパスは2019年度以降に限定（2018年度は除外）**（2026-08決定）。
-  2019年度以降は 209,734件中 206,906件（98.7%）に `abstract_initial` あり。
-- コーパス構築：`uv run python -m kaken_atlas.corpus` → `data/processed/corpus.parquet`（206,078件）。
-  フィルタ＝2019–2025年度・declined除外・`abstract_initial`あり。`text` 列＝タイトル＋キーワード＋概要の改行連結
+  （v1 の時点で 2019年度以降の 209,734件中 206,906件（98.7%）に `abstract_initial` あり。）
+- コーパス構築：`uv run python -m kaken_atlas.corpus` → `data/processed/corpus.parquet`（**235,398件**、v1 は 206,078件）。
+  フィルタ＝2019–2026年度（`--fy-max`、補正後の開始年度）・declined除外・`abstract_initial`あり。`text` 列＝タイトル＋キーワード＋概要の改行連結
   （Ruri v3 は空プレフィックスなので接頭辞なし）。`n_tokens`（Ruri実測）：中央値168・最大661 → 8192超なし。
-- 埋め込み（済 2026-08-10）：`uv run python -m kaken_atlas.embed` → `data/processed/embeddings.parquet`
-  （561MB、L2正規化済み768次元float32、行順は corpus.parquet と同一）。本番は HAKUSAN GPU-1/A40 で29分
-  （`scripts/hakusan_embed.sh`）。**Linux の torch は cu128 ビルド固定**（GPUノードのドライバが CUDA 12.9 世代のため。
+- 埋め込み（v2.0 は 2026-12-21）：`uv run python -m kaken_atlas.embed` → `data/processed/embeddings.parquet`
+  （640MB、L2正規化済み768次元float32、行順は corpus.parquet と同一）。v2.0 は Mac Studio（`ssh morion`、MPS）で全件 27 分。
+  モデルと本文が同じなら機種が違っても 1e-7 程度の差で一致する（A40 と MPS で確認）。v1 は HAKUSAN GPU-1/A40 で29分
+  （`scripts/hakusan_embed.sh`）。
+  **v1 のデータは `data/processed/v1/`・`data/interim/v1/` に退避してある（消さない。旧版サイト `docs/v1/` と HF v1.x の元）。** **Linux の torch は cu128 ビルド固定**（GPUノードのドライバが CUDA 12.9 世代のため。
   `pyproject.toml` の `tool.uv.sources` 参照）。
 
 ## 審査区分表・大区分の扱い
@@ -75,10 +77,13 @@
 
 ## 可視化パイプライン
 - 次元削減：`uv run python -m kaken_atlas.reduce [--n-components 3 | --sphere]` → `data/processed/umap*_nn15_md0.1.parquet`
-  （`--sphere` は `output_metric='haversine'` の球面埋め込み。**本番は `--sphere --min-dist 0.0 --spread 0.3`**（既定の spread=1.0 だと
+  （`--sphere` は `output_metric='haversine'` の球面埋め込み。**本番は `--sphere --min-dist 0.0 --spread 0.5`**（v2.0 で 0.3 から変更、ユーザ決定 2026-12-21。0.3 は点のない「海」が面積の 40% を占め、
+  研究の空白＝ブルーオーシャンと誤読されやすかった。0.5 で 11%。一様に近づけすぎると面白くない。既定の spread=1.0 だと
   球面の一周 2π に対して広すぎ、点が一様に広がって粗密が消える。2026-09-05 決定）。`umapsphere_*.parquet` に単位球面上の c0,c1,c2 と
   theta/phi。全件で約8分。`build_web_map.py` に渡すと `docs/globe/` の地球儀ビューになる）
   （cosine・seed=42固定。2Dは M3 Air で約2分）。
+  **データを足すときの 2D・3D は現行の座標を初期値にする**（`reduce --init <現行の座標 parquet>`。新しい課題は 768 次元での近傍 15 件の平均から始め、
+  最適化後に現行の地図へ剛体で重ねる。見え方を保つため。ユーザ決定 2026-12-21）。球面は初期値が効かないので毎回作り直す。手順と実測は doc/method.md §13。
 - 静的図：`scripts/plot_map.py`（密度）、`scripts/plot_map_dai.py`（大区分パネル・一覧）→ `reports/figures/*.png`。
   **全図に出所・件数・年度・パラメータの脚注を焼き込む**こと。
 - 時系列：`scripts/plot_kde_years.py` → 年度別KDEの図3枚（7パネル・差分マップ・生成AI分布）＋
@@ -103,10 +108,13 @@
   閾値は上位 1% 点基準、大きすぎる山域は区画分割、粗い階層は 1,000 件以上）。2D は `scripts/compute_placenames.py`（密度の峰＋密度の谷線で「山域」→ 山域のキーワードの
   集中度で上位 2 語。用語は「峰と山域」、「流域」と呼ばない）→ `data/processed/placenames_2d.json` → `build_web_map.py` が manifest に同梱
   （`PLACENAMES=0` で外せる）。検証図 `scripts/plot_placenames.py`。座標を更新したら再計算する。方法は doc/method.md §12。
-  **表示する文言は LLM の名前**（`scripts/name_places_llm.py`、Claude Opus 5、`.env` の `ANTHROPIC_API_KEY`）。出力 `placenames_llm_<map>_L<level>.json` を
-  build_web_map.py が読む（無い所はキーワード地名。`PLACENAMES_SOURCE=keywords` で戻す）。山域を再計算したら命名もやり直す（約 $20）。
+  **表示する文言は LLM の名前**（`scripts/name_places_llm.py`）。**v2.0 はローカルの Qwen4-35B-A3B（Mac Studio の mlx_lm.server、`--base-url`、`reasoning_effort` high、
+  無料・458 か所で約 5 時間。ユーザ決定 2026-12-21）**。v1 は Claude Opus 5（`.env` の `ANTHROPIC_API_KEY`、約 $20）。出力 `placenames_llm_<map>_L<level>.json` を
+  build_web_map.py が読む（無い所はキーワード地名。`PLACENAMES_SOURCE=keywords` で戻す）。山域を再計算したら命名もやり直す。
   失敗分だけ `--retry-errors`。球面の区画 id は山域 id×1000＋番号（×100 だと山域 id と衝突する）。**地名は既定オフ**（2026-09-18 ユーザ決定。
   ツールバーの「地名」ボタン＋初回の案内）。
+- **旧版サイト `docs/v1/`（v1.18、2025 年度まで・206,078 件）**: `scripts/make_legacy_v1.py` がタグ v1.18 の docs/ から作った凍結物（Service Worker なし・noindex・
+  「旧版」の札つき）。`build_web_map.py` は触らない。入口ページの脚注からリンク。作り直すときは消してからスクリプトを実行。
 - UI 変更時は**回帰試験一式を通してから公開**: `cd tests/web && npm install && node run.js`（ヘッドレス Chrome、3 ビュー × PC・
   iPhone 相当、約 2 分。内容は `tests/web/README.md`）。新しい UI を足したらテストも足す。一時的な探索ハーネスは
   セッションの scratchpad（`ptest/`）で良いが、残す価値のある確認は `tests/web/tests/` に移す。詳細は `doc/web.md` §8。
@@ -120,7 +128,7 @@
   `scripts/knn_dist_by_category.py`（768 次元の最近傍距離を種目別に比較。全件の kNN を `data/processed/knn_dist.parquet` に保存）。
 
 ## バージョン管理（公開サイト）
-- `CHANGELOG.md` に変更を記録し、区切りで **git タグ `vX.Y` ＋ GitHub Release** を切る（2026-09-08 開始、現行 v1.18）。
+- `CHANGELOG.md` に変更を記録し、区切りで **git タグ `vX.Y` ＋ GitHub Release** を切る（2026-09-08 開始、現行 v2.0）。
   Y＝機能追加・UI 変更、X＝地図データ（埋め込み・座標）の更新など根本的な変更。サイト上にバージョン表示は不要（ユーザ方針）。
 - 手順: CHANGELOG の Unreleased を版見出しに → commit → `git tag -a vX.Y -m ...` → `git push --tags` →
   `gh release create vX.Y --notes-file <CHANGELOG の該当節>`。

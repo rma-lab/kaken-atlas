@@ -1,6 +1,6 @@
 // KAKEN-ATLAS Service Worker（scripts/build_web_map.py が生成。手で編集しない）
-// データ版: 5176a1dc1af1（共有シャードと各ビューの points.bin の内容ハッシュ。変わると古いキャッシュを捨てる）
-var DATA_CACHE = 'ka-data-5176a1dc1af1';
+// データ版: 688a47139942（共有シャードと各ビューの points.bin の内容ハッシュ。変わると古いキャッシュを捨てる）
+var DATA_CACHE = 'ka-data-688a47139942';
 var PAGE_CACHE = 'ka-pages-v1';
 var STATIC_CACHE = 'ka-static-v1';
 

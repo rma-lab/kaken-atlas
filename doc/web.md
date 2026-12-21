@@ -25,7 +25,7 @@ uv run python scripts/plot_map_textcolor.py d   # 点の色: 弾性リングの�
 uv run python scripts/compute_textcolor.py      # 色表 textcolor_d.parquet と凡例 textcolor_legend.json
 uv run python scripts/build_web_map.py data/processed/umap2d_nn15_md0.1.parquet
 uv run python scripts/build_web_map.py data/processed/umap3d_nn15_md0.1.parquet
-uv run python scripts/build_web_map.py data/processed/umapsphere_nn15_md0.0_sp0.3.parquet
+uv run python scripts/build_web_map.py data/processed/umapsphere_nn15_md0.0_sp0.5.parquet
 ```
 
 点の色は既定で内容由来の連続色（`POINT_COLOR=text`。方法は [method.md](method.md) §8.2）。`POINT_COLOR=dai` で従来の大区分
@@ -221,11 +221,13 @@ uv run python scripts/build_web_map.py data/processed/umapsphere_nn15_md0.0_sp0.
 ## 8. 検証
 
 UI 変更は **ヘッドレス Chrome（puppeteer-core）で回帰確認**してから公開する。回帰試験一式は `tests/web/`
-（`cd tests/web && npm install && node run.js`、3 ビュー × PC・iPhone 相当、約 3 分、71 項目。内容は `tests/web/README.md`）。
+（`cd tests/web && npm install && node run.js`、3 ビュー × PC・iPhone 相当、約 7 分、250 項目。内容は `tests/web/README.md`）。
 `docs/` をローカル HTTP で配信し、実物のページを操作して確認する。描画は Metal で GPU を使う（swiftshader は深度精度と速度が
 実機と違い、z-fighting や所要時間の検証に使えない）。
 - 時間依存の検証（慣性、フライ・トゥ）はページ内で合成 TouchEvent を発行する。CDP のタッチ API は実機とかけ離れた時刻列になる。
   減衰の秒数など絶対値は実機でしか測れない。これらは一式には含めず、必要なときにセッションの scratchpad で行う。
+- 件数と最終年度は `tests/web/lib.js` の定数（`N`・`FY_MAX`）。データを更新したらここを直す。公開前のデータで試すときは
+  `KA_DOCS=<生成先> KA_N=<件数> KA_FY_MAX=<年度> node run.js` と環境変数で渡す（2026-12-21）。
 - 性能の問題は推測せず CDP Profiler で自己時間の上位を見る（`scaleanchor` の罠はこれで見つけた）。
 - **リファクタリングの安全網**（2026-09-11）: `tests/web/artifacts.py`（points.bin・shards・manifest・sw.js の版のハッシュを記録・照合。
   Python 側の整理で 1 バイトも変わらないことを確かめる）と `tests/web/shots.js`（9 構図の基準スクリーンショットとの画素差分。
@@ -247,6 +249,19 @@ UI 変更は **ヘッドレス Chrome（puppeteer-core）で回帰確認**して
   `setupUI()` が読み込み完了後に順に呼ぶ。以前は setupUI の 1,400 行の閉包で、その中の `var x = null;` が main の代入を
   巻き上げで上書きする罠があった。**状態は script スコープで `var` 宣言し、init の中では代入だけにする**。
   平坦化は `tests/web/tools/flatten_setupui.js`（acorn で構文木を取り、宣言と文を機械的に振り分けた）で行った。
+
+## 9.5 旧版 `docs/v1/`（2026-12-21）
+
+地図データを作り直した v2.0 の公開時に、それまでの v1.18（2019–2025 年度・206,078 件）を `docs/v1/` に残した。
+`scripts/make_legacy_v1.py` がタグ v1.18 の `docs/` を取り出し、次の手直しだけを入れる。生成後は凍結物で、`build_web_map.py` は触らない。
+
+- **Service Worker を登録しない**。新版の `sw.js` の scope は `/kaken-atlas/` 全体なので旧版のページも制御下にあり、旧版の `points.bin` とシャードは
+  URL が別（`/v1/…`）のまま同じデータキャッシュに保存される。旧版が自分の `sw.js` を持つと、起動時の掃除で互いの `ka-*` キャッシュを消し合う。
+- **noindex**。canonical は元から新版の同じページを指している。hreflang の alternate は外す。
+- **「旧版 v1（2025年度まで）・最新版へ」の札**。地図では検索欄の下の左上（スマホは操作アイコンの段を避けて一段下）、入口では見出しの文の下。
+  リンク先は新版の同じビュー。
+
+新版からは入口ページの脚注（日本語・英語）だけにリンクを置く。地図の画面には置かない。確認は回帰試験 `16_legacy`。
 
 ## 10. 既知の制約
 

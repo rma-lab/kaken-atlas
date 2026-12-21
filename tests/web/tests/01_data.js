@@ -10,7 +10,7 @@ module.exports = async ({ browser, url, lib }) => {
       let badColor = 0; for (let i = 0; i < M.n; i += 997) if (!/^rgb\(\d+,\d+,\d+\)$/.test(colorOf[i])) badColor++;
       return { n: M.n, seen, bad, traces: M.traces.length, colors: colorOf.length, badColor, sectors: M.colorLegend ? M.colorLegend.sectors.length : 0 };
     });
-    out.push({ name: `${view} 読み込み`, ok: r.n === 206078 && p._errors.length === 0, info: `n=${r.n} traces=${r.traces} errors=${p._errors.length}` });
+    out.push({ name: `${view} 読み込み`, ok: r.n === lib.N && p._errors.length === 0, info: `n=${r.n} traces=${r.traces} errors=${p._errors.length}` });
     out.push({ name: `${view} シャード行の種目がトレースと一致`, ok: r.seen === r.n && r.bad === 0, info: `seen=${r.seen} bad=${r.bad}` });
     out.push({ name: `${view} 点ごとの色`, ok: r.colors === r.n && r.badColor === 0 && r.sectors === 12, info: `colors=${r.colors} sectors=${r.sectors}` });
     out.push({ name: `${view} トレース数 ≤ 255（3D 判定の上限）`, ok: r.traces + 2 <= 255, info: `${r.traces}` });

@@ -81,8 +81,8 @@ def main() -> None:
     d = ImageDraw.Draw(img)
     d.text((72, 96), "KAKEN-ATLAS", font=font("W5", 22), fill=MUTED)
     d.text((70, 136), "科研費\n学術地図", font=font("W7", 92), fill=INK, spacing=6)
-    d.text((72, 372), "採択課題 206,078 件を\n研究概要の意味の近さで並べた地図", font=font("W4", 28), fill=INK, spacing=10)
-    d.text((72, 470), "2019–2025年度開始 ・ 2D / 3D / 球面", font=font("W4", 22), fill=MUTED)
+    d.text((72, 372), "採択課題 235,398 件を\n研究概要の意味の近さで並べた地図", font=font("W4", 28), fill=INK, spacing=10)
+    d.text((72, 470), "2019–2026年度開始 ・ 2D / 3D / 球面", font=font("W4", 22), fill=MUTED)
     d.text((72, 560), "データ: KAKEN：科学研究費助成事業データベース（国立情報学研究所）を編集・加工",
            font=font("W3", 17), fill=MUTED)
     d.text((72, 586), "rma-lab.github.io/kaken-atlas", font=font("W5", 17), fill=MUTED)

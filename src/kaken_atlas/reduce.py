@@ -79,6 +79,8 @@ def reduce_embeddings(
     output_metric="euclidean",
     spread: float = 1.0,
     output_metric_kwds: dict | None = None,
+    init="spectral",
+    learning_rate: float = 1.0,
 ) -> np.ndarray:
     from umap import UMAP
 
@@ -91,9 +93,86 @@ def reduce_embeddings(
         output_metric=output_metric,
         output_metric_kwds=output_metric_kwds,
         random_state=random_state,
+        init=init,
+        learning_rate=learning_rate,
         verbose=True,
     )
     return reducer.fit_transform(X)
+
+
+def init_from_coords(awards: list[str], X: np.ndarray, init_path: Path, sphere: bool,
+                     n_components: int, k: int = 15) -> np.ndarray:
+    """既存の座標を UMAP の初期配置にする（データ更新で地形を保つため。2026-12-21）。
+
+    既存の地図にある課題はその座標から、無い課題（新年度分など）は 768 次元で近い k 件の
+    既存課題の座標の平均から出発する。球面は xyz で平均して球面に戻し、(θ, φ) を主値に直す。
+    初期配置であって固定ではない: 最適化で全体が少し動く。
+    """
+    old = pl.read_parquet(init_path)
+    cols = ["c0", "c1", "c2"] if sphere else [f"c{i}" for i in range(n_components)]
+    pos = dict(zip(old["award_number"].to_list(), old.select(cols).to_numpy()))
+    has = np.array([a in pos for a in awards])
+    P = np.zeros((len(awards), len(cols)), dtype=np.float64)
+    P[has] = np.array([pos[a] for a, h in zip(awards, has) if h])
+    base, new = np.flatnonzero(has), np.flatnonzero(~has)
+    print(f"初期配置: 既存の座標 {len(base):,} 件、近傍から補う {len(new):,} 件（k={k}）")
+    Xb = X[base]
+    for s in range(0, len(new), 2000):
+        q = new[s:s + 2000]
+        sim = X[q] @ Xb.T                      # L2 正規化済みなので内積＝コサイン類似度
+        nn = np.argpartition(-sim, k, axis=1)[:, :k]
+        P[q] = P[base][nn].mean(axis=1)
+    if sphere:
+        P /= np.linalg.norm(P, axis=1, keepdims=True)
+        P = sphere_init_angles(P)
+    return P.astype(np.float32)
+
+
+def sphere_init_angles(P: np.ndarray) -> np.ndarray:
+    """単位球面上の xyz を、UMAP に渡しても壊れない (θ, φ) の初期配置に直す。
+
+    UMAP は初期配置を最適化の直前に各軸 [0, 10] へ線形に引き伸ばす（umap_.simplicial_set_embedding）。
+    角度が引き伸ばされると球面上の配置が壊れるので、**各軸の最小がちょうど 0、最大がほぼ 10** になる表現を
+    作って引き伸ばしを恒等変換にする。使うのは球面の表現の自由度だけで、点の位置は変えない:
+    - 全体の回転（あとで既存の地図に重ね直すので自由）: ある点 p を北極に置く → θ の最小が 0。
+    - (θ, φ) と (4π−θ, φ+π) は同じ点: p から角度 4π−10 ≈ 2.566 の点 q を θ ≈ 10 と表す → θ の最大が 10。
+    - φ は 2π 周期: 原点を点 i に置き、そこから 10−2π ≈ 3.717 の点 j だけ 2π を足して φ ≈ 10 と表す。
+    23 万点あるので、ずれは 1e-6 程度（引き伸ばし率が 1±1e-7）に収まる。
+    """
+    target = 4 * np.pi - 10.0
+    best = (np.inf, 0, 0)
+    for p in range(min(300, len(P))):
+        ang = np.arccos(np.clip(P @ P[p], -1, 1))
+        q = int(np.argmin(np.abs(ang - target)))
+        err = abs(ang[q] - target)
+        if err < best[0]:
+            best = (err, p, q)
+    _, p, q = best
+    # p を北極 (0,0,1) へ運ぶ回転（ロドリゲス）
+    z = np.array([0.0, 0.0, 1.0])
+    v = np.cross(P[p], z)
+    c = float(P[p] @ z)
+    K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
+    R = np.eye(3) + K + K @ K / (1 + c)
+    Q = P @ R.T
+    theta = np.arccos(np.clip(Q[:, 2], -1, 1))
+    phi = np.arctan2(Q[:, 1], Q[:, 0])
+    theta[p] = 0.0
+    theta[q] = 4 * np.pi - theta[q]
+    phi[q] += np.pi
+    phi = np.mod(phi, 2 * np.pi)
+    order = np.argsort(phi)
+    sp = phi[order]
+    want = np.mod(sp[:2000] + (10.0 - 2 * np.pi), 2 * np.pi)   # 原点の候補は φ の小さい 2000 点
+    pos = np.clip(np.searchsorted(sp, want), 1, len(sp) - 1)
+    pos = np.where(np.abs(sp[pos - 1] - want) < np.abs(sp[pos] - want), pos - 1, pos)
+    i = int(np.argmin(np.abs(sp[pos] - want)))
+    j = order[pos[i]]
+    phi = np.mod(phi - sp[i], 2 * np.pi)
+    phi[order[i]] = 0.0
+    phi[j] += 2 * np.pi
+    print(f"球面の初期配置: θ∈[{theta.min():.7f}, {theta.max():.7f}]、φ∈[{phi.min():.7f}, {phi.max():.7f}]（最大はどちらも 10 に近いこと）")
+    return np.stack([theta, phi], axis=1)
 
 
 def sphere_xyz(coords: np.ndarray) -> np.ndarray:
@@ -127,7 +206,14 @@ def main(argv: list[str] | None = None) -> None:
                          "ドーナツ面に曲げた c0,c1,c2（絵のため）")
     ap.add_argument("--torus-size", type=float, default=10.0,
                     help="トーラスの各軸の周期（既定 10 ＝ UMAP の初期配置の範囲と一致させる）")
+    ap.add_argument("--init", type=Path, default=None,
+                    help="既存の座標 parquet を初期配置に使う（同じ種類の地図のもの）。無い課題は近傍の平均から")
+    ap.add_argument("--learning-rate", type=float, default=1.0,
+                    help="UMAP の初期学習率。球面で --init を使うときは下げる（既定の 1.0 だと序盤の 1 歩が球の半周を超え、"
+                         "初期配置が失われる。2026-12-21 実測）")
     args = ap.parse_args(argv)
+    if args.init and args.torus:
+        ap.error("--init は --torus と併用できません")
     if args.sphere and args.n_components != 2:
         ap.error("--sphere は n_components=2（球面の2パラメータ）でのみ使えます")
     if args.torus and (args.sphere or args.n_components != 2):
@@ -146,8 +232,13 @@ def main(argv: list[str] | None = None) -> None:
     else:
         output_metric = "haversine" if args.sphere else "euclidean"
         output_metric_kwds = None
+    init = "spectral"
+    if args.init:
+        init = init_from_coords(emb["award_number"].to_list(), X, args.init, args.sphere, args.n_components)
     coords = reduce_embeddings(
         X,
+        init=init,
+        learning_rate=args.learning_rate,
         n_neighbors=args.n_neighbors,
         min_dist=args.min_dist,
         n_components=args.n_components,

@@ -58,7 +58,7 @@ def main() -> None:
     u2 = aligned(P / "umap2d_nn15_md0.1.parquet", ["c0", "c1"]).rename({"c0": "umap2d_x", "c1": "umap2d_y"})
     u3 = aligned(P / "umap3d_nn15_md0.1.parquet", ["c0", "c1", "c2"]).rename(
         {"c0": "umap3d_x", "c1": "umap3d_y", "c2": "umap3d_z"})
-    sp = aligned(P / "umapsphere_nn15_md0.0_sp0.3.parquet", ["c0", "c1", "c2", "theta", "phi"]).rename(
+    sp = aligned(P / "umapsphere_nn15_md0.0_sp0.5.parquet", ["c0", "c1", "c2", "theta", "phi"]).rename(
         {"c0": "sphere_x", "c1": "sphere_y", "c2": "sphere_z", "theta": "sphere_theta", "phi": "sphere_phi"})
     col = aligned(P / "textcolor_d.parquet", ["r", "g", "b", "hue_deg", "agree"]).rename(
         {"r": "color_r", "g": "color_g", "b": "color_b", "hue_deg": "color_hue_deg", "agree": "color_agreement"})

@@ -24,7 +24,7 @@ from kaken_atlas.config import DATA_INTERIM, DATA_RAW
 XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
 SHOKUBUN_RE = re.compile(r"^小区分(\d{5}):")
 YEAR_RE = re.compile(r"\d{4}")
-DEFAULT_RAW_DIR = DATA_RAW / "opensearch"
+DEFAULT_RAW_DIR = DATA_RAW / "opensearch_2026-12"
 DEFAULT_OUT = DATA_INTERIM / "awards.parquet"
 
 SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {

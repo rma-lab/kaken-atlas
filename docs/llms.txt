@@ -1,7 +1,7 @@
 # KAKEN-ATLAS — 科研費 学術地図
 
-> 科研費（KAKENHI）の採択課題 206,078 件（2019–2025 年度開始）を、研究概要の意味の近さで一枚に並べたインタラクティブ学術地図。
-> An interactive "science map" of 206,078 Japanese KAKENHI grant projects (FY2019–2025), laid out by semantic similarity of their abstracts.
+> 科研費（KAKENHI）の採択課題 235,398 件（2019–2026 年度開始）を、研究概要の意味の近さで一枚に並べたインタラクティブ学術地図。
+> An interactive "science map" of 235,398 Japanese KAKENHI grant projects (FY2019–2026), laid out by semantic similarity of their abstracts.
 
 サイト: https://rma-lab.github.io/kaken-atlas/
 ソースコード・README: https://github.com/rma-lab/kaken-atlas
@@ -19,9 +19,9 @@
 - Only the content of research abstracts determines positions. Researcher names and institutions are not shown, searchable, or used for colouring; see each project's KAKEN page for details.
 
 ## 方法 / Method
-- データ: KAKEN opensearch API（国立情報学研究所）から 2018 年度以降を取得。埋め込み対象は 2019–2025 年度開始・採択時概要あり・不採択除く。
+- データ: KAKEN opensearch API（国立情報学研究所）から 2018 年度以降を取得。埋め込み対象は 2019–2026 年度開始・採択時概要あり・不採択除く。
 - 埋め込み: cl-nagoya/ruri-v3-310m（768 次元、L2 正規化）。テキスト = タイトル + キーワード + 採択時研究概要。
-- 次元削減: UMAP（cosine, n_neighbors=15, min_dist=0.1, seed=42）。球面版は output_metric=haversine, min_dist=0.0, spread=0.3。
+- 次元削減: UMAP（cosine, n_neighbors=15, min_dist=0.1, seed=42）。球面版は output_metric=haversine, min_dist=0.0, spread=0.5。
 - 配色: 768 次元空間に張った閉じた輪（198 ノードのリング SOM）上の位置を色相、周囲の合意度を彩度にした連続色。色相の向きは大区分の意味順色相環（11 色）に較正。
 - 読み方の注意: UMAP が保つのは局所近傍関係のみ。クラスタ間の距離・面積・空白（海）は解釈しない。
 - Embedding: Ruri v3 310m; reduction: UMAP (cosine); sphere via haversine output metric. Only local neighbourhoods are preserved — do not interpret long distances, areas or empty regions.

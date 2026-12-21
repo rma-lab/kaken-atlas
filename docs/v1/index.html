@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>科研費 学術地図 — KAKEN-ATLAS</title>
+<meta name="description" content="科研費の採択課題 206,078件（2019–2025年度）を研究概要の意味の近さで並べた学術地図。2D・3D・球面の3つのビュー。KAKEN-ATLAS: an interactive map of 206,078 Japanese KAKENHI grant projects (FY2019–2025), laid out by semantic similarity of their abstracts.">
+<link rel="canonical" href="https://rma-lab.github.io/kaken-atlas/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="KAKEN-ATLAS">
+<meta property="og:title" content="科研費 学術地図 — KAKEN-ATLAS">
+<meta property="og:description" content="科研費の採択課題 206,078件（2019–2025年度）を研究概要の意味の近さで並べた地図。2D・3D・球面。">
+<meta property="og:url" content="https://rma-lab.github.io/kaken-atlas/">
+<meta property="og:image" content="https://rma-lab.github.io/kaken-atlas/ogp.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://rma-lab.github.io/kaken-atlas/#website",
+      "url": "https://rma-lab.github.io/kaken-atlas/",
+      "name": "科研費 学術地図 — KAKEN-ATLAS",
+      "alternateName": "KAKEN-ATLAS",
+      "description": "科研費の採択課題 206,078件（2019–2025年度開始）を研究概要の意味の近さで並べたインタラクティブ学術地図。An interactive map of 206,078 Japanese KAKENHI grant projects (FY2019–2025) laid out by semantic similarity of their abstracts.",
+      "inLanguage": "ja",
+      "publisher": { "@id": "https://rma-lab.github.io/kaken-atlas/#org" }
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://rma-lab.github.io/kaken-atlas/#org",
+      "name": "KAKEN-ATLAS",
+      "url": "https://github.com/rma-lab/kaken-atlas"
+    },
+    {
+      "@type": "WebApplication",
+      "name": "科研費 学術地図",
+      "url": "https://rma-lab.github.io/kaken-atlas/",
+      "applicationCategory": "DataVisualization",
+      "operatingSystem": "Any (web browser)",
+      "browserRequirements": "WebGL",
+      "isAccessibleForFree": true,
+      "inLanguage": "ja",
+      "author": { "@id": "https://rma-lab.github.io/kaken-atlas/#org" },
+      "hasPart": [
+        { "@type": "WebPage", "name": "2D 地図", "url": "https://rma-lab.github.io/kaken-atlas/map2d/" },
+        { "@type": "WebPage", "name": "3D 地図", "url": "https://rma-lab.github.io/kaken-atlas/map3d/" },
+        { "@type": "WebPage", "name": "球面地図", "url": "https://rma-lab.github.io/kaken-atlas/globe/" }
+      ]
+    },
+    {
+      "@type": "Dataset",
+      "@id": "https://rma-lab.github.io/kaken-atlas/#dataset",
+      "name": "KAKEN-ATLAS 学術地図データ（科研費採択課題の意味空間座標）",
+      "alternateName": "KAKEN-ATLAS map data",
+      "description": "科研費の採択課題 206,078件（2019–2025年度開始、採択時概要あり、不採択除く）の課題番号・タイトル・キーワード・種目・大区分と、研究概要の埋め込み（Ruri v3 310m、768次元）を UMAP で2次元・3次元・球面に配置した座標。KAKEN：科学研究費助成事業データベース（国立情報学研究所）のデータを KAKEN-ATLAS が編集・加工したもの。Coordinates of 206,078 KAKENHI projects (FY2019–2025) embedded with Ruri v3 and reduced by UMAP (2D, 3D, spherical), with titles, keywords, grant categories and review sections; derived from the KAKEN database (National Institute of Informatics).",
+      "url": "https://rma-lab.github.io/kaken-atlas/",
+      "sameAs": "https://github.com/rma-lab/kaken-atlas",
+      "creator": { "@id": "https://rma-lab.github.io/kaken-atlas/#org" },
+      "isBasedOn": "https://kaken.nii.ac.jp/",
+      "license": "https://support.nii.ac.jp/kaken/about/terms",
+      "inLanguage": "ja",
+      "temporalCoverage": "2019-04-01/2026-03-31",
+      "spatialCoverage": "Japan",
+      "keywords": ["科研費", "KAKENHI", "学術地図", "science map", "embedding", "UMAP", "research landscape", "研究IR"],
+      "variableMeasured": ["UMAP coordinates (2D, 3D, sphere)", "grant category", "review section (大区分)"],
+      "distribution": [
+        { "@type": "DataDownload", "encodingFormat": "application/octet-stream", "contentUrl": "https://rma-lab.github.io/kaken-atlas/map2d/points.bin", "description": "2D 座標（int16 量子化）" },
+        { "@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": "https://rma-lab.github.io/kaken-atlas/shards/000.json", "description": "課題メタデータ（課題番号順、2,048件×101片の先頭。3ビュー共有）" }
+      ]
+    }
+  ]
+}
+</script>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#fcfcfb">
+<script data-goatcounter="https://rma-lab.goatcounter.com/count"
+        async src="//gc.zgo.at/count.js"></script>
+<script>
+// 言語の記憶: 地図や入口の「English」「日本語」で選んだ言語を端末に持ち（localStorage の ka-lang）、入口ページだけ自動でその言語へ移す。
+// 地図への直リンク（共有された URL）は移さない。ブラウザの言語による強制的な振り分けはしない（2026-12-03）
+try { if (localStorage.getItem('ka-lang') === 'en') location.replace('en/'); } catch (_) {}
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  /* 旧版: Service Worker は登録しない（新版のものが兼ねる） */
+}
+</script>
+<style>
+  :root { --ink:#0b0b0b; --mute:#6f6e69; --bg:#fcfcfb; }
+  * { box-sizing:border-box; }
+  html,body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
+    -webkit-font-smoothing:antialiased; }
+  .hero { position:fixed; inset:0; background:var(--bg) url(hero.jpg) center/cover no-repeat; }
+  .hero::after { content:""; position:absolute; inset:0;
+    background:linear-gradient(180deg, rgba(252,252,251,.7) 0%, rgba(252,252,251,.1) 35%,
+                               rgba(252,252,251,.2) 60%, rgba(252,252,251,.95) 100%); }
+  main { position:relative; min-height:100%; display:flex; flex-direction:column;
+    padding:36px 48px 28px; padding-bottom:max(28px, env(safe-area-inset-bottom)); }
+  header { display:flex; justify-content:space-between; align-items:center;
+    font-size:12px; letter-spacing:.2em; color:var(--mute); }
+  header b { color:var(--ink); font-weight:500; letter-spacing:.14em; }
+  header .lang { margin-left:18px; letter-spacing:.12em; color:var(--mute); }
+  header .lang b { color:var(--ink); font-weight:500; }
+  header .lang a { color:var(--mute); text-decoration:none; }
+  header .lang a:hover { color:var(--ink); }
+  h1 { font-size:clamp(28px,3.6vw,44px); font-weight:600; letter-spacing:.06em; margin:22px 0 6px; }
+  .lead { color:var(--mute); font-size:13.5px; margin:0; letter-spacing:.02em; line-height:1.7; }
+  .lead b { color:var(--ink); font-weight:500; }
+  nav { margin-top:auto; display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+  nav a { text-decoration:none; color:var(--ink); padding:22px 22px 18px; border-radius:14px;
+    background:rgba(255,255,255,.55); border:1px solid rgba(0,0,0,.12);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    transition:background .2s, border-color .2s; }
+  nav a:hover { background:rgba(255,255,255,.85); border-color:rgba(0,0,0,.3); }
+  nav .en { font-size:11px; letter-spacing:.24em; color:var(--mute); }
+  nav .t { font-size:26px; font-weight:600; margin:6px 0 4px; letter-spacing:.04em; }
+  nav .d { font-size:12.5px; color:var(--mute); }
+  footer { margin-top:26px; font-size:10.5px; color:#8a8984; line-height:1.7; }
+  footer a { color:inherit; text-decoration:none; }
+  footer a:hover { text-decoration:underline; text-underline-offset:2px; }
+  @media (max-width:640px) {
+    main { padding:22px 20px 18px; padding-bottom:max(18px, env(safe-area-inset-bottom)); }
+    .hero { background-size:175% auto; background-position:50% 28%; }
+    header { font-size:11px; }
+    h1 { font-size:30px; margin-top:34px; }
+    nav { grid-template-columns:1fr; gap:10px; }
+    nav a { padding:16px 18px 14px; }
+    nav .t { font-size:22px; margin:2px 0 2px; }
+  }
+</style>
+<style>#ka-legacy{z-index:30;padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.92);border:1px solid #d9d7cf;box-shadow:0 1px 4px rgba(0,0,0,.08);color:#3a3a36;font:12px/1.4 -apple-system,BlinkMacSystemFont,'Hiragino Sans','Noto Sans JP',sans-serif;text-decoration:none;white-space:nowrap}#ka-legacy span{color:#4f72d6}#ka-legacy.view{position:fixed;left:12px;top:56px}@media (max-width:640px){#ka-legacy.view{top:112px}}#ka-legacy.top{display:inline-block;margin-top:14px;position:relative}</style>
+</head>
+<body>
+<div class="hero" aria-hidden="true"></div>
+<main>
+  <header><b>KAKEN-ATLAS</b><span>2019–2025 ・ 206,078 AWARDS<span class="lang"><b>JP</b> / <a id="lang" href="en/" hreflang="en">EN</a></span></span></header>
+  <h1>科研費 学術地図</h1>
+  <p class="lead">研究概要の意味の近さで並べた <b>206,078件</b> の採択課題。学術の現在地を一望する。</p>
+  <a id="ka-legacy" class="top" href="../">旧版 v1（2025年度まで） <span>最新版へ →</span></a>
+  <nav>
+    <a href="map2d/"><div class="en">2D MAP</div><div class="t">2D 地図</div><div class="d">検索・絞り込み・なげなわ集計</div></a>
+    <a href="map3d/"><div class="en">3D MAP</div><div class="t">3D 地図</div><div class="d">自由回転で眺める</div></a>
+    <a href="globe/"><div class="en">GLOBE</div><div class="t">球面地図</div><div class="d">端のない地図を地球儀のように回す</div></a>
+  </nav>
+  <footer>
+    出典: <a href="https://kaken.nii.ac.jp/">KAKEN：科学研究費助成事業データベース</a>（国立情報学研究所）のデータを KAKEN-ATLAS が編集・加工（<a href="https://support.nii.ac.jp/kaken/about/terms">KAKEN 利用規程</a>）
+    ／ 埋め込み: <a href="https://huggingface.co/cl-nagoya/ruri-v3-310m">Ruri v3 310m</a> ／ UMAP (cosine, n_neighbors=15, seed=42)
+    ／ 作成: KAKEN-ATLAS（科研費 基盤研究(C) <a href="https://kaken.nii.ac.jp/ja/grant/KAKENHI-PROJECT-26K15524/">26K15524</a>）
+    ／ <a href="https://github.com/rma-lab/kaken-atlas">ソースコード（GitHub）</a>
+    ／ <a href="https://huggingface.co/datasets/rma-lab/kaken-atlas-embeddings">データ（Hugging Face）</a>
+  </footer>
+</main>
+<script>
+// 「EN」を押したら選んだ言語を記憶（入口ページだけ次回その言語へ移す。目立つ案内は出さない: ユーザ 2026-12-03）
+try { document.getElementById('lang').addEventListener('click', function () { localStorage.setItem('ka-lang', 'en'); }); } catch (_) {}
+</script>
+</body>
+</html>

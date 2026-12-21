@@ -2,7 +2,7 @@
 // なげなわは範囲内だけ数える、URL の ?fy= で開ける・他ビューへ引き継ぐ。スマホも同じ札。
 // 環境変数 SHOT_DIR があれば画面も保存する（見た目の確認用）。
 module.exports = async ({ browser, url, lib }) => {
-  const out = [], Q = '重力波';
+  const out = [], Q = '重力波', NY = lib.FY_MAX - 2018, YMAX = lib.FY_MAX;   // 年度の札の数と最終年度
   const shot = async (p, n) => { if (process.env.SHOT_DIR) await p.screenshot({ path: `${process.env.SHOT_DIR}/${n}.png` }); };
   const settle = async (p) => { await p.waitForFunction(() => !plot._dbgYear().pending, { timeout: 10000 }); await lib.sleep(900); };
   const area = (p) => p.evaluate(() => { const r = document.getElementById('ka-yr-area').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
@@ -12,23 +12,23 @@ module.exports = async ({ browser, url, lib }) => {
     const p = await lib.open(browser, url(`/${view}/`), 'pc');
     await lib.ready(p); await lib.sleep(1000); await lib.hideChrome(p);
     const s0 = await p.evaluate(() => ({ y: plot._dbgYear(), n: M.n, mask: searchMask }));
-    out.push({ name: `${label} 既定は全期間、年度別の件数の合計が全件`, ok: !s0.y.on && s0.mask === null && s0.y.counts.length === 7 && s0.y.counts.reduce((a, b) => a + b, 0) === s0.n, info: JSON.stringify(s0.y) });
+    out.push({ name: `${label} 既定は全期間、年度別の件数の合計が全件`, ok: !s0.y.on && s0.mask === null && s0.y.counts.length === NY && s0.y.counts.reduce((a, b) => a + b, 0) === s0.n, info: JSON.stringify(s0.y) });
     await shot(p, `${view}_all`);
-    const r = await area(p), cw = r.w / 7, ty = r.y + 15;
+    const r = await area(p), cw = r.w / NY, ty = r.y + 15;
     await drag(p, r.x + cw * 4.5, r.x + cw * 5.5, ty);       // 2023 から 2024 までなぞる
     const a = await p.evaluate(() => { let o = null, i = null, bad = 0, inN = 0; for (let g = 0; g < M.n; g++) { const inR = yearOf[g] === 4 || yearOf[g] === 5; if (inR) { inN++; i = g; } else o = g; if (!!searchMask[g] !== inR) bad++; }
       return { y: plot._dbgYear(), url: location.search, bad, inN, out: plot._dbgPointColor(o), inC: plot._dbgPointColor(i), inO: colorOf[i].match(/\d+/g).join(',') + ',255', txt: [...document.querySelectorAll('.ka-yr-y')].map((e) => e.getAttribute('aria-pressed')[0]).join(''), allShown: document.getElementById('ka-yr-all').offsetWidth > 0, hl: plot._dbgSearch().overlayN, direct: plot._dbgSearch().direct3d }; });
     const dim = view === 'map2d' ? '205,204,197,77' : '229,228,222,255';
-    out.push({ name: `${label} なぞって 2023–2024、範囲外は灰色・範囲内は元の色、URL に ?fy=`, ok: a.y.a === 2023 && a.y.b === 2024 && a.bad === 0 && a.out === dim && a.inC === a.inO && a.url === '?fy=2023-2024' && a.txt === 'ffffttf' && a.allShown && (view === 'map2d' || a.direct), info: JSON.stringify(a) });
+    out.push({ name: `${label} なぞって 2023–2024、範囲外は灰色・範囲内は元の色、URL に ?fy=`, ok: a.y.a === 2023 && a.y.b === 2024 && a.bad === 0 && a.out === dim && a.inC === a.inO && a.url === '?fy=2023-2024' && a.txt === 'ffffttf'.padEnd(NY, 'f') && a.allShown && (view === 'map2d' || a.direct), info: JSON.stringify(a) });
     await shot(p, `${view}_2023-2024`);
     await drag(p, r.x + cw * 3.5, r.x + cw * 2.5, r.y + 15); // 右から左へなぞっても範囲になる
     const mv = await year(p);
     out.push({ name: `${label} 逆向きになぞっても範囲（2021–2022）`, ok: mv.a === 2021 && mv.b === 2022, info: `${mv.a}-${mv.b}` });
     await p.mouse.click(r.x + cw * 2.5, r.y + 15); await settle(p);                                       // 2021 だけ
     await drag(p, r.x + cw * 2.5, r.x + cw * 4.5, r.y + 15); await settle(p); const mv1 = await year(p);   // その年度をつかんで 2 年先へ
-    await drag(p, r.x + cw * 4.5, r.x + cw * 6.9, r.y + 15); await settle(p); const mv2 = await year(p);   // 端まで
+    await drag(p, r.x + cw * 4.5, r.x + cw * (NY - 0.1), r.y + 15); await settle(p); const mv2 = await year(p);   // 端まで
     await drag(p, r.x + cw * 3.5, r.x + cw * 2.5, r.y + 15); await settle(p); const mv3 = await year(p);   // 別の年度からなぞると新しい範囲
-    out.push({ name: `${label} 選んだ 1 年度をつかんでなぞると年度がずれる、別の年度からは範囲`, ok: mv1.a === 2023 && mv1.b === 2023 && mv2.a === 2025 && mv2.b === 2025 && mv3.a === 2021 && mv3.b === 2022, info: `${mv1.a}-${mv1.b} → ${mv2.a}-${mv2.b} → ${mv3.a}-${mv3.b}` });
+    out.push({ name: `${label} 選んだ 1 年度をつかんでなぞると年度がずれる、別の年度からは範囲`, ok: mv1.a === 2023 && mv1.b === 2023 && mv2.a === YMAX && mv2.b === YMAX && mv3.a === 2021 && mv3.b === 2022, info: `${mv1.a}-${mv1.b} → ${mv2.a}-${mv2.b} → ${mv3.a}-${mv3.b}` });
     const yy = async () => { await settle(p); const y = await year(p); return y.a + '-' + y.b; }, got = [];
     await drag(p, r.x + cw * 3.5, r.x + cw * 5.5, r.y + 15); got.push(await yy());   // 複数年: 右側をつかんで伸ばす → 2021-2024
     await drag(p, r.x + cw * 2.5, r.x + cw * 3.5, r.y + 15); got.push(await yy());   // 左側をつかんで縮める → 2022-2024
@@ -65,16 +65,16 @@ module.exports = async ({ browser, url, lib }) => {
     await p.evaluate(() => resetSearch()); await lib.sleep(700);
     const cl = await p.evaluate(() => ({ on: plot._dbgYear().on, mask: !!searchMask, url: location.search, hl: plot._dbgSearch().overlayN }));
     out.push({ name: `${label} 検索を解除しても年度の範囲は残る`, ok: cl.on && cl.mask && cl.url === '?fy=2021-2022' && cl.hl === 0, info: JSON.stringify(cl) });
-    await p.mouse.click(r.x + cw * 6.5, r.y + 15); await settle(p); const one = await year(p);
-    await shot(p, `${view}_2025`);
-    await p.mouse.click(r.x + cw * 6.5, r.y + 15); await settle(p); const all = await year(p);
-    out.push({ name: `${label} 年度を押すとその年度だけ、もう一度で全期間（色も戻る）`, ok: one.a === 2025 && one.b === 2025 && !all.on && await p.evaluate(() => searchMask === null && location.search === '' && plot._dbgPointColor(0) === colorOf[0].match(/\d+/g).join(',') + ',255'), info: `${one.a}-${one.b} → ${all.a}-${all.b}` });
-    const tip = await p.evaluate(() => ({ t: document.querySelector('.ka-yr-y[data-i="1"]').title, bars: document.getElementById('ka-yr-bars').offsetHeight, all: document.getElementById('ka-yr-all').offsetWidth, label: document.getElementById('ka-year').getAttribute('aria-label') }));
-    out.push({ name: `${label} 年度の件数はツールチップに、検索なし・全期間では棒と「全期間」を出さない`, ok: tip.t === '2020: 31,284件' && tip.bars === 0 && tip.all === 0 && tip.label === '開始年度', info: JSON.stringify(tip) });
+    await p.mouse.click(r.x + cw * (NY - 0.5), r.y + 15); await settle(p); const one = await year(p);
+    await shot(p, `${view}_last`);
+    await p.mouse.click(r.x + cw * (NY - 0.5), r.y + 15); await settle(p); const all = await year(p);
+    out.push({ name: `${label} 年度を押すとその年度だけ、もう一度で全期間（色も戻る）`, ok: one.a === YMAX && one.b === YMAX && !all.on && await p.evaluate(() => searchMask === null && location.search === '' && plot._dbgPointColor(0) === colorOf[0].match(/\d+/g).join(',') + ',255'), info: `${one.a}-${one.b} → ${all.a}-${all.b}` });
+    const tip = await p.evaluate(() => ({ t: document.querySelector('.ka-yr-y[data-i="1"]').title, want: '2020: ' + plot._dbgYear().counts[1].toLocaleString('en-US') + '件', bars: document.getElementById('ka-yr-bars').offsetHeight, all: document.getElementById('ka-yr-all').offsetWidth, label: document.getElementById('ka-year').getAttribute('aria-label') }));
+    out.push({ name: `${label} 年度の件数はツールチップに、検索なし・全期間では棒と「全期間」を出さない`, ok: tip.t === tip.want && tip.bars === 0 && tip.all === 0 && tip.label === '開始年度', info: JSON.stringify(tip) });
     // 再生: 1 年度ずつ最後まで進んで止まる。各コマで地図の色が追いつく
     await p.click('#ka-yr-play'); const seen = []; let lag = 0;
     for (let i = 0; i < 100; i++) { const y = await p.evaluate(() => { const y = plot._dbgYear(); let g = 0; if (searchMask) while (!searchMask[g]) g++; return { a: y.a, b: y.b, on: y.on, playing: y.playing, ok: !y.pending && searchMask && yearOf[g] === yr0 }; }); if (y.on && y.ok && !seen.includes(y.a)) seen.push(y.a); if (y.on && y.a !== y.b) lag++; if (!y.playing) break; await lib.sleep(100); }
-    out.push({ name: `${label} 再生で 2019〜2025 を 1 年度ずつ進んで止まる`, ok: lag === 0 && seen.join() === '2019,2020,2021,2022,2023,2024,2025', info: seen.join() });
+    out.push({ name: `${label} 再生で 2019〜最終年度を 1 年度ずつ進んで止まる`, ok: lag === 0 && seen.join() === Array.from({ length: NY }, (_, i) => 2019 + i).join(), info: seen.join() });
     await settle(p); await p.evaluate(() => setYears(0, 2)); await settle(p); await p.click('#ka-yr-play'); await lib.sleep(300); const w1 = await year(p); await p.click('#ka-yr-play'); await lib.sleep(1600); const w2 = await year(p);
     out.push({ name: `${label} 範囲を絞って再生すると幅を保って進み、もう一度押すと止まる`, ok: w1.a === 2020 && w1.b === 2022 && w1.playing && !w2.playing && w2.a === 2020, info: `${w1.a}-${w1.b}` });
     await p.click('#ka-yr-all'); await settle(p);
@@ -101,19 +101,19 @@ module.exports = async ({ browser, url, lib }) => {
   for (const view of ['map2d', 'globe']) {
     const q = await lib.open(browser, url(`/${view}/`), 'phone');
     await lib.ready(q); await lib.sleep(1000); await lib.hideChrome(q); await shot(q, `phone_${view}_all`);
-    const r = await area(q); await q.touchscreen.tap(r.x + r.w / 7 * 4.5, r.y + 15); await settle(q); await shot(q, `phone_${view}_one`);
+    const r = await area(q); await q.touchscreen.tap(r.x + r.w / NY * 4.5, r.y + 15); await settle(q); await shot(q, `phone_${view}_one`);
     const y = await year(q);
     const t = await q.evaluate(() => { const b = document.getElementById('ka-year').getBoundingClientRect(); let w = 0, n = 0; for (let x = 60; x < 340; x += 40) for (let yy = 150; yy < 600; yy += 50) { const g = is3d ? pickGid(nearestGid3d(x, yy, 14), [x, yy]) : nearestGid(x, yy); if (g !== null) { n++; if (yearOut(g)) w++; } } return { w, n, all: document.getElementById('ka-yr-all').offsetWidth > 0, inView: b.left >= 0 && b.bottom <= innerHeight && b.right <= innerWidth, sel: getSelection().toString() }; });
     out.push({ name: `phone ${view} 年度を押して 1 年度に絞れる、札は画面に収まる、範囲外はタップに反応しない`, ok: y.a === 2023 && y.b === 2023 && t.n > 5 && t.w === 0 && t.all && t.inView && t.sel === '' && q._errors.length === 0, info: JSON.stringify(t) + q._errors.join('') });
     // なぞって範囲（タッチ）
-    await q.touchscreen.touchStart(r.x + r.w / 7 * 1.5, r.y + 15); for (let i = 1; i <= 5; i++) await q.touchscreen.touchMove(r.x + r.w / 7 * (1.5 + 2 * i / 5), r.y + 15); await q.touchscreen.touchEnd(); await settle(q);
+    await q.touchscreen.touchStart(r.x + r.w / NY * 1.5, r.y + 15); for (let i = 1; i <= 5; i++) await q.touchscreen.touchMove(r.x + r.w / NY * (1.5 + 2 * i / 5), r.y + 15); await q.touchscreen.touchEnd(); await settle(q);
     const y2 = await year(q);
     out.push({ name: `phone ${view} 指でなぞると範囲（2020–2022）`, ok: y2.a === 2020 && y2.b === 2022, info: `${y2.a}-${y2.b}` });
-    await q.touchscreen.touchStart(r.x + r.w / 7 * 3.5, r.y + 15); for (let i = 1; i <= 5; i++) await q.touchscreen.touchMove(r.x + r.w / 7 * (3.5 + i / 5), r.y + 15); await q.touchscreen.touchEnd(); await settle(q);
+    await q.touchscreen.touchStart(r.x + r.w / NY * 3.5, r.y + 15); for (let i = 1; i <= 5; i++) await q.touchscreen.touchMove(r.x + r.w / NY * (3.5 + i / 5), r.y + 15); await q.touchscreen.touchEnd(); await settle(q);
     const y4 = await year(q);
     out.push({ name: `phone ${view} 範囲の右側を指でつかんで伸ばす（2020–2023）`, ok: y4.a === 2020 && y4.b === 2023, info: `${y4.a}-${y4.b}` });
-    await q.touchscreen.tap(r.x + r.w / 7 * 5.5, r.y + 15); await settle(q);
-    await q.touchscreen.touchStart(r.x + r.w / 7 * 5.5, r.y + 15); for (let i = 1; i <= 5; i++) await q.touchscreen.touchMove(r.x + r.w / 7 * (5.5 - 2 * i / 5), r.y + 15); await q.touchscreen.touchEnd(); await settle(q);
+    await q.touchscreen.tap(r.x + r.w / NY * 5.5, r.y + 15); await settle(q);
+    await q.touchscreen.touchStart(r.x + r.w / NY * 5.5, r.y + 15); for (let i = 1; i <= 5; i++) await q.touchscreen.touchMove(r.x + r.w / NY * (5.5 - 2 * i / 5), r.y + 15); await q.touchscreen.touchEnd(); await settle(q);
     const y3 = await year(q);
     out.push({ name: `phone ${view} 選んだ 1 年度を指でつかんでずらす（2024 → 2022）`, ok: y3.a === 2022 && y3.b === 2022, info: `${y3.a}-${y3.b}` });
     await q.close();
