@@ -704,8 +704,14 @@ function placeTip() {  // 画面外にはみ出さないようクランプ
   tip.style.top = Math.max(52, Math.min(my + 12, window.innerHeight - 100)) + 'px';
 }
 
+function onRing() {  // カーソルが選択中の点（黒丸）の上にあるか。点の判定は重なった別の点を返すことがあるので位置で見る
+  return selGid !== null && !!selXY && Math.hypot(mx - selXY[0], my - selXY[1]) <= RING / 2 + 2;
+}
+
 function renderTip(gid, tr) {
   if (Date.now() < tipMuteUntil) return;  // 地図の操作中は出さない
+  // 黒丸の上では、重なった別の点の小窓を出さない（選んだ課題のカードを見せる場所。2026-12-22）
+  if (!isTouch && onRing()) { tip.style.display = 'none'; cardBack(); return; }
   var row = getRow(gid);
   var title = row ? esc((row[2] || '(no title)').slice(0, 48))
                   : '<span style="color:' + MUTED + '">(loading…)</span>';
@@ -799,17 +805,52 @@ function nearestGid3d(cx, cy, tol) {
 function hoverGid(gid) {  // 点にホバーした（Plotly 判定 or 補完判定）
   hoveredGid = gid;
   if (resolveTap(gid)) return;
-  if (isTouch || selGid !== null) return;
+  if (isTouch) return;
+  if (gid === selGid) { tip.style.display = 'none'; cardBack(); return; }  // 選択中の点はカードが出ているので小窓は出さない
   var tr = M.traces[traceOf[gid]];
   renderTip(gid, tr);
   if (!getRow(gid)) {
     ensureShard(shardOf(gid)).then(function () {
-      if (hoveredGid === gid && selGid === null) renderTip(gid, tr);
+      if (hoveredGid === gid && selGid !== gid) renderTip(gid, tr);
     }).catch(function () {});
   }
 }
 
 function hoverNone() { hoveredGid = null; tip.style.display = 'none'; }
+
+// 選んだ課題のカードは、カーソルを動かし始めたら隠して黒丸だけ残す（PC のみ。2026-12-22 ユーザ決定）。選んだ課題を保ったまま
+// 周辺の点の小窓を見比べられるようにするため。「動かし始めた」＝選んだときの位置から PEEK_MOVE px を超えて離れた
+// （カードの上にいる間は除く。カードはカーソルの右下 20px ほどにあるので、まっすぐ向かえば隠れる前に乗れる）。
+// カーソルを黒丸に戻すとカードが戻る。見比べた経緯（カードを残す・左右へよける案は跳ねてうるさかった）は doc/web.md
+var peekFrom = null, PEEK_MOVE = 30;
+function cardPeek(e) {
+  if (narrow || isTouch || selGid === null) return;
+  if (card.style.display === 'none' || fadeTimer) {  // 黒丸の上に戻ったらカードを戻す（点の判定は重なった別の点を返すことがあるので、位置で見る）
+    if (selXY && Math.hypot(e.clientX - selXY[0], e.clientY - selXY[1]) <= RING / 2 + 2) cardBack();
+    return;
+  }
+  if (!peekFrom) { peekFrom = [e.clientX, e.clientY]; return; }
+  var r = card.getBoundingClientRect();
+  if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return;
+  if (Math.hypot(e.clientX - peekFrom[0], e.clientY - peekFrom[1]) > PEEK_MOVE) cardFade();
+}
+document.addEventListener('mousemove', cardPeek, { passive: true });
+// ふわっと消す（2026-12-22 ユーザ要望）: 不透明度を FADE_MS かけて 0 にしてから隠す。消えかけはクリックを受けない
+var fadeTimer = null, FADE_MS = 250;
+function cardFade() {
+  if (fadeTimer || card.style.display === 'none') return;
+  card.style.transition = 'opacity ' + FADE_MS + 'ms ease-out'; card.style.opacity = '0'; card.style.pointerEvents = 'none';
+  fadeTimer = setTimeout(function () { fadeTimer = null; card.style.display = 'none'; cardSolid(); }, FADE_MS);
+}
+function cardSolid() {  // 消えかけを取り消して、はっきり見える状態に戻す
+  clearTimeout(fadeTimer); fadeTimer = null;
+  card.style.transition = ''; card.style.opacity = ''; card.style.pointerEvents = '';
+}
+function cardBack() {
+  if (narrow || isTouch) return;
+  if (fadeTimer) { cardSolid(); peekFrom = [mx, my]; tip.style.display = 'none'; return; }
+  if (selGid !== null && selXY && card.style.display === 'none') { peekFrom = [mx, my]; tip.style.display = 'none'; card.style.display = 'block'; placeCard(selXY[0], selXY[1]); }
+}
 
 // 補完判定に使う位置: 待ち中のタップがあればその位置、タッチ端末は直前のタップ位置、PC はカーソル位置
 // （スマホは合成マウスイベントが来ない環境があり、mx/my が古いままのことがある）
@@ -868,7 +909,7 @@ function renderCard(gid, tr) {
       ' style="display:block;color:inherit;text-decoration:none;cursor:pointer">' + inner + '</a>' + foot
     : inner;
   card.style.borderColor = pointColor(gid, tr);
-  card.style.display = 'block';
+  card.style.display = 'block'; cardSolid();
   // アドレスバーの URL をこの課題のものに（そのままコピーして共有できる）
   syncUrl();
 }
@@ -922,17 +963,25 @@ function placeCard(cx, cy) {  // 点（画面座標）と重ならない位置�
     else card.style.bottom = 'calc(12px + env(safe-area-inset-bottom))';
     return;
   }
-  var w = card.offsetWidth, h = card.offsetHeight, gap = 28;
+  cx += cardOff[0]; cy += cardOff[1];  // 小窓はカーソル基準、カードは点基準なので、選んだときのずれ（数 px）を持ち越して同じ位置に出す
+  var w = card.offsetWidth, h = card.offsetHeight, gap = 16;  // 小窓（placeTip の +16）と同じ左端。クリックで枠がその場で下へ伸びるだけにする（2026-12-22）
   var left = cx + gap;                       // 原則は点の右側
   if (left + w > W - 8) left = cx - gap - w;  // 入らなければ左側
   if (left < 8) left = 8;
   card.style.left = left + 'px';
-  card.style.top = Math.max(56, Math.min(cy - h / 2, H - h - 8)) + 'px';
+  // 上辺はホバーの小窓と同じ高さ（点の 12px 下。placeTip と揃える）。以前は点の高さに中央合わせで、クリックで小窓が
+  // カードに変わるときに上へずれて目障りだった（2026-12-22 ユーザ指摘）
+  card.style.top = Math.max(56, Math.min(cy + 12, H - h - 8)) + 'px';
 }
 
+var cardOff = [0, 0];  // 選んだときの「カーソル − 点」の画面上のずれ。カードの位置決めにだけ使う（リングは点に置く）
 function selectPoint(gid, cx, cy) {
-  if (!is3d) { var pj = projected(gid); cx = pj[0]; cy = pj[1]; }  // 2Dは点の正確な位置に吸着
+  var pj = is3d ? project3d(gid) : projected(gid);
+  cardOff = pj && Math.hypot(cx - pj[0], cy - pj[1]) <= 24 ? [cx - pj[0], cy - pj[1]] : [0, 0];  // 深いリンクなどカーソルと無関係な選択は 0
+  if (!is3d) { cx = pj[0]; cy = pj[1]; }  // 2Dは点の正確な位置に吸着
+  else if (cardOff[0] || cardOff[1]) { cardOff = [0, 0]; }  // 3D は selXY がクリック位置そのもの（地図を動かすと点の投影位置に置き直る）
   selGid = gid; selXY = [cx, cy];
+  peekFrom = null;
   var tr = M.traces[traceOf[gid]];
   tip.style.display = 'none';
   showRing(cx, cy);
@@ -985,7 +1034,7 @@ function updateSelectionPos() {
 
 function clearSelection() {
   if (selGid === null) return;
-  selGid = null; selXY = null; card.style.display = 'none'; hideRing();
+  selGid = null; selXY = null; card.style.display = 'none'; cardSolid(); hideRing();
   syncUrl();
 }
 
@@ -1050,8 +1099,10 @@ function initPointDetail() {
   // ホバー用プレビュー（マウスのみ）
   tip = document.createElement('div');
   tip.id = 'ka-tip';
-  tip.style.cssText = 'position:fixed;display:none;z-index:1000;background:#fff;' +
-    'border:1.5px solid #999;border-radius:6px;padding:6px 9px;pointer-events:none;width:320px;' +
+  // 重なり順はカード（1001）より上: カード表示中に周りの点を見るとき、小窓がカードの下に隠れないように（2026-12-22）
+  tip.style.cssText = 'position:fixed;display:none;z-index:1002;background:#fff;' +
+    'border:2px solid #999;border-radius:8px;padding:6px 9px;pointer-events:none;width:340px;box-sizing:border-box;' +  // 枠・角・外寸はカードと同じ（クリックでの変わり目を目立たせない。2026-12-22）
+   
     'font:12px/1.5 -apple-system,sans-serif;color:' + INK + ';box-shadow:0 2px 8px rgba(0,0,0,0.15)';
   document.body.appendChild(tip);
   plot._project3d = function (g) { return project3d(g); };  // 検証用
@@ -1067,12 +1118,14 @@ function initPointDetail() {
     }
     hoveredGid = gid;
     if (resolveTap(gid)) return;      // タップ/クリック直後の遅れて届いた判定 → その点を選択
-    if (isTouch || selGid !== null) return;  // タッチ端末はプレビューなし。カード表示中もプレビューは出さない
+    if (isTouch) return;  // タッチ端末はプレビューなし
+    // 課題を選んだあともほかの点のプレビューは出す（選んだ課題は黒丸で残したまま周辺を見比べる。2026-12-21）。選択中の点だけ出さない
+    if (gid === selGid) { tip.style.display = 'none'; cardBack(); return; }
     var tr = M.traces[traceOf[gid]];
     renderTip(gid, tr);
     if (!getRow(gid)) {  // 未取得シャードはその場で取得し、まだ同じ点なら描き直す
       ensureShard(shardOf(gid)).then(function () {
-        if (hoveredGid === gid && selGid === null) renderTip(gid, tr);
+        if (hoveredGid === gid && selGid !== gid) renderTip(gid, tr);
       }).catch(function () {});
     }
   });
@@ -1093,7 +1146,8 @@ function initPointDetail() {
   card = document.createElement('div');
   card.id = 'ka-card';
   card.style.cssText = 'position:fixed;display:none;z-index:1001;background:#fff;' +
-    'border:2px solid #999;border-radius:8px;padding:6px 9px;width:320px;box-sizing:border-box;' +
+    'border:2px solid #999;border-radius:8px;padding:6px 9px;width:340px;box-sizing:border-box;' +  // 外寸・枠・角は小窓と同じ
+   
     'font:12.5px/1.5 -apple-system,sans-serif;color:' + INK + ';box-shadow:0 4px 16px rgba(0,0,0,0.22)';
   if (narrow) card.style.cssText += ';left:8px;right:8px;width:auto;font-size:13px';
   document.body.appendChild(card);
