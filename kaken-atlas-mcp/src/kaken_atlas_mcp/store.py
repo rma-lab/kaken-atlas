@@ -7,10 +7,12 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 import unicodedata
 from importlib import resources
 from pathlib import Path
+from urllib.parse import quote
 
 import numpy as np
 
@@ -30,6 +32,64 @@ META_COLUMNS = [
 def norm(s: str) -> str:
     """字句検索用の正規化（全角・半角と大文字・小文字をそろえる）。"""
     return unicodedata.normalize("NFKC", s).casefold()
+
+
+_SPACE = " \u3000\t\n"
+_QUOTES = '"\u201c\u201d\uff02'
+
+
+def parse_query(raw: str) -> list[list[tuple[str, bool]]]:
+    """検索語 → 節の配列。地図サイトの検索欄（index.template.html の parseQuery）と同じ書き方にそろえる。
+
+    空白で AND、`OR`（または `|`、`a|b`）で OR、語の先頭の `-` で除外、`"…"` で空白を含む句。OR は AND より強く結ぶ
+    （`a b OR c` = a AND (b OR c)）。節 = AND で結ぶ単位、節の中は OR で結ぶ項 (正規化済みの文字列, 除外か)。
+    正規表現（`/…/`）はサーバでは受けない（外から来る式を全件に当てるのは重くなり得る）。
+    """
+    toks: list[tuple[str, bool] | None] = []  # None は OR
+    i, n = 0, len(raw)
+    while i < n:
+        ch = raw[i]
+        if ch in _SPACE:
+            i += 1
+            continue
+        neg = False
+        if ch in "-\uff0d" and i + 1 < n and raw[i + 1] not in _SPACE:
+            neg = True
+            i += 1
+            ch = raw[i]
+        if ch in _QUOTES:
+            j = i + 1
+            while j < n and raw[j] not in _QUOTES:
+                j += 1
+            ph = norm(raw[i + 1 : j])
+            i = j + 1
+            if ph:
+                toks.append((ph, neg))
+            continue
+        j = i
+        while j < n and raw[j] not in _SPACE:
+            j += 1
+        w = raw[i:j]
+        i = j
+        if w in ("OR", "or", "|", "\uff5c"):
+            toks.append(None)
+            continue
+        for k, a in enumerate(x for x in re.split("[|\uff5c]", w) if x):
+            if k:
+                toks.append(None)
+            toks.append((norm(a), neg))
+    clauses: list[list[tuple[str, bool]]] = []
+    pend_or = False
+    for t in toks:
+        if t is None:
+            pend_or = bool(clauses)
+            continue
+        if pend_or and clauses:
+            clauses[-1].append(t)
+        else:
+            clauses.append([t])
+        pend_or = False
+    return clauses
 
 
 def cache_dir() -> Path:
@@ -137,13 +197,20 @@ class Store:
         return m
 
     # ---------- 出力 ----------
-    def place(self, i: int) -> dict | None:
+    def neighbourhood(self, i: int, wide: bool = False) -> dict | None:
+        """課題がある場所の地名（周辺の課題から付けた名前で、その課題の分類ではない）。
+
+        一覧では細かい山域の名前だけを返す。粗い山域の名前は範囲が広く、個々の課題の分類と読まれて違和感を生むので
+        （符号理論の課題に「凝縮系物質の量子物性」など）、`wide` のとき＝ get_project だけで添える。
+        """
         out = {}
-        for key in ("coarse", "fine"):
-            p = self.places[key].get(str(self.cols[f"place_{key}_id"][i]))
-            if p:
-                out["region" if key == "coarse" else "subregion"] = p["ja"]
-                out["region_en" if key == "coarse" else "subregion_en"] = p["en"]
+        fine = self.places["fine"].get(str(self.cols["place_fine_id"][i]))
+        if fine:
+            out["name"], out["name_en"] = fine["ja"], fine["en"]
+        if wide:
+            coarse = self.places["coarse"].get(str(self.cols["place_coarse_id"][i]))
+            if coarse:
+                out["wider_region"], out["wider_region_en"] = coarse["ja"], coarse["en"]
         return out or None
 
     def brief(self, i: int) -> dict:
@@ -156,7 +223,7 @@ class Store:
             "category": c["category"][i],
             "start_fy": int(c["start_fy"][i]),
             "end_fy": int(c["end_fy"][i]) if c["end_fy"][i] is not None else None,
-            "place": self.place(i),
+            "map_neighbourhood": self.neighbourhood(i),
             "map_url": f"{SITE}/map2d/?award={a}",
             "kaken_url": c["kaken_url"][i],
         }
@@ -166,6 +233,7 @@ class Store:
         a = c["award_number"][i]
         d = self.brief(i)
         d.update(
+            map_neighbourhood=self.neighbourhood(i, wide=True),
             title_en=c["title_en"][i],
             parent_award=c["parent_award"][i],
             old_award_numbers=c["old_award_numbers"][i] or [],
@@ -200,45 +268,77 @@ class Store:
             out.append({"rank": rank, "cosine_similarity": round(float(s[i]), 3), **self.brief(int(i))})
         return out
 
-    def keyword_search(self, query: str, limit: int, offset: int, mask: np.ndarray | None) -> dict:
-        terms = [t for t in norm(query).split() if t]
-        if not terms:
+    def _term_score(self, t: str, i: int) -> int:
+        """語が当たった場所による得点（0 は当たらず）。キーワードの完全一致 4、部分一致 2、題名 +2、英題のみ 1。"""
+        ti = self.title_n[i]
+        if t in self.kw_joined[i]:
+            return (4 if t in self.kw_n[i] else 2) + (2 if t in ti else 0)
+        if t in ti:
+            return 2
+        return 1 if t in self.title_en_n[i] else 0
+
+    def map_awards_url(self, awards: list[str]) -> str | None:
+        """課題番号を OR で並べて地図を開く URL（地図の検索欄は課題番号にも当たる）。その課題だけが色つきで残る。"""
+        return f"{SITE}/map2d/?q={quote('|'.join(awards), safe='')}" if awards else None
+
+    def map_search_url(self, query: str, fy_from: int | None, fy_to: int | None) -> str:
+        """同じ検索語で地図を開く URL（該当する課題だけが色つきで残る）。年度の絞り込みは `fy=` で渡す。"""
+        url = f"{SITE}/map2d/?q={quote(query.strip(), safe='')}"
+        if fy_from is not None or fy_to is not None:
+            lo, hi = int(self.start_fy.min()), int(self.start_fy.max())
+            a, b = max(fy_from or lo, lo), min(fy_to or hi, hi)
+            if a <= b:
+                url += f"&fy={a}" if a == b else f"&fy={a}-{b}"
+        return url
+
+    def keyword_search(
+        self, query: str, limit: int, offset: int, mask: np.ndarray | None,
+        fy_from: int | None = None, fy_to: int | None = None, category: str | None = None,
+    ) -> dict:
+        clauses = parse_query(query)
+        if not any(not neg for cl in clauses for _, neg in cl):  # 除外だけの式は全件に近くなるので受けない
             return {"total_matches": 0, "match": "all_terms", "projects": []}
         rows = range(self.n) if mask is None else np.flatnonzero(mask).tolist()
-        scored: list[tuple[int, int, int]] = []  # (当たった語数, 得点, 行)
+        scored: list[tuple[int, int, int]] = []  # (満たした節の数, 得点, 行)
         for i in rows:
-            ti, kj = self.title_n[i], self.kw_joined[i]
             hit = score = 0
-            for t in terms:
-                if t in kj:
+            for cl in clauses:
+                best = -1
+                for t, neg in cl:
+                    sc = self._term_score(t, i)
+                    if neg:
+                        if sc == 0:
+                            best = max(best, 0)
+                    elif sc:
+                        best = max(best, sc)
+                if best >= 0:
                     hit += 1
-                    score += 4 if t in self.kw_n[i] else 2
-                    if t in ti:
-                        score += 2
-                elif t in ti:
-                    hit += 1
-                    score += 2
-                elif t in self.title_en_n[i]:
-                    hit += 1
-                    score += 1
-            if hit:
+                    score += best
+            if score:
                 scored.append((hit, score, i))
-        full = [x for x in scored if x[0] == len(terms)]
+        full = [x for x in scored if x[0] == len(clauses)]
         match = "all_terms"
-        if not full and len(terms) > 1:
-            best = max((x[0] for x in scored), default=0)
-            full = [x for x in scored if x[0] == best]
-            match = f"partial ({best} of {len(terms)} terms; no project contains all terms)"
+        if not full and len(clauses) > 1:
+            best_hit = max((x[0] for x in scored), default=0)
+            full = [x for x in scored if x[0] == best_hit]
+            match = f"partial ({best_hit} of {len(clauses)} terms; no project satisfies all terms)"
         full.sort(key=lambda x: (-x[1], -int(self.start_fy[x[2]]), x[2]))
         page = full[offset : offset + limit]
         by_fy: dict[int, int] = {}
         for _, _, i in full:
             y = int(self.start_fy[i])
             by_fy[y] = by_fy.get(y, 0) + 1
-        return {
+        out = {
             "total_matches": len(full),
             "match": match,
             "matches_by_start_fy": dict(sorted(by_fy.items())),
-            "offset": offset,
-            "projects": [self.brief(i) for _, _, i in page],
         }
+        if full and match == "all_terms":
+            out["map_search_url"] = self.map_search_url(query, fy_from, fy_to)
+            note = "Opens the map with the projects matching this query highlighted and the rest greyed out."
+            if category:
+                note += " The category filter is not applied on the map; the user can set it there."
+            out["map_search_note"] = note
+        out["offset"] = offset
+        out["projects"] = [self.brief(i) for _, _, i in page]
+        return out

@@ -51,6 +51,11 @@ def results():
         out["kw"] = payload(await c.call_tool("search_keywords", {"query": "量子 誤り訂正", "limit": 5}))
         out["kw_en"] = payload(await c.call_tool("search_keywords", {"query": "Quantum Error Correction", "limit": 3}))
         out["kw_fy"] = payload(await c.call_tool("search_keywords", {"query": "量子", "fy_from": 2026, "category": "若手", "limit": 50}))
+        out["kw_or"] = payload(await c.call_tool("search_keywords", {"query": "量子誤り訂正 OR 量子エラー訂正|誤り耐性量子計算", "limit": 50}))
+        out["kw_one"] = payload(await c.call_tool("search_keywords", {"query": "量子誤り訂正", "limit": 50}))
+        out["kw_neg"] = payload(await c.call_tool("search_keywords", {"query": "量子誤り訂正 -ホログラフィー", "limit": 50}))
+        out["kw_phrase"] = payload(await c.call_tool("search_keywords", {"query": '"quantum error correction"', "limit": 5}))
+        out["kw_onlyneg"] = payload(await c.call_tool("search_keywords", {"query": "-量子"}))
         out["kw_none"] = payload(await c.call_tool("search_keywords", {"query": "zzzqqqxxx"}))
         out["sim"] = payload(await c.call_tool("find_similar", {"award_number": "23K28479", "limit": 10}))
         out["sim_old"] = payload(await c.call_tool("find_similar", {"award_number": "23h03791", "limit": 3, "fy_from": 2026}))
@@ -86,6 +91,22 @@ def test_keyword_search(results):
     assert results["kw_none"]["total_matches"] == 0 and results["kw_none"]["projects"] == []
 
 
+def test_query_syntax_and_map_link(results):
+    one, either, neg = results["kw_one"], results["kw_or"], results["kw_neg"]
+    assert either["total_matches"] > one["total_matches"] > neg["total_matches"] > 0  # OR は広げ、除外は狭める
+    assert all("ホログラフィー" not in p["title"] + "".join(p["keywords"]) for p in neg["projects"])
+    assert results["kw_phrase"]["total_matches"] > 0
+    assert results["kw_onlyneg"]["total_matches"] == 0  # 除外だけの式は受けない
+    # 検索結果の全体を地図で見るリンク（地図サイトの ?q= と ?fy= に合わせる）
+    from urllib.parse import parse_qs, urlsplit
+
+    u = urlsplit(either["map_search_url"])
+    assert u.path == "/kaken-atlas/map2d/" and parse_qs(u.query)["q"] == ["量子誤り訂正 OR 量子エラー訂正|誤り耐性量子計算"]
+    assert parse_qs(urlsplit(results["kw_fy"]["map_search_url"]).query)["fy"] == ["2026"]
+    assert "category" in results["kw_fy"]["map_search_note"]
+    assert "map_search_url" not in results["kw_none"]
+
+
 def test_find_similar(results):
     r = results["sim"]
     assert r["query_project"]["award_number"] == "23K28479"
@@ -98,13 +119,19 @@ def test_find_similar(results):
     assert old["query_project"]["award_number"] == "23K28479"
     assert all(x["start_fy"] >= 2026 for x in old["similar_projects"])
     assert "error" in results["sim_bad"]
+    # 近い課題をまとめて地図で見るリンク（課題番号を | で並べる）。一覧の地名は細かい山域だけ
+    from urllib.parse import parse_qs, urlsplit
+
+    nums = parse_qs(urlsplit(r["map_search_url"]).query)["q"][0].split("|")
+    assert nums == ["23K28479"] + [x["award_number"] for x in s]
+    assert all("wider_region" not in (x["map_neighbourhood"] or {}) for x in s)
 
 
 def test_get_project(results):
     g = results["get"]
     assert g["award_number"] == "23K28479" and g["old_award_numbers"] == ["23H03791"]
     assert set(g["map_urls"]) == {"map2d", "map3d", "globe"}
-    assert g["place"]["region"]
+    assert g["map_neighbourhood"]["name"] and g["map_neighbourhood"]["wider_region"]
 
 
 def test_limits_are_enforced(results):
@@ -123,3 +150,4 @@ def test_semantic_search(results):
     ps = results["text"]["projects"]
     assert len(ps) == 10
     assert any(p["award_number"] == "23K28479" for p in ps)
+    assert results["text"]["map_search_url"].count("%7C") == 9
