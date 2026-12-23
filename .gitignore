@@ -39,6 +39,8 @@ models/
 
 # 分析レポート（実験ノート）は論文・公開物として文脈を整えるまでローカル管理
 reports/
+# 調査メモ（deep research の作業ノート。報告書は reports/ に置く）
+research_notes/
 
 # ウェブ地図の回帰試験（tests/web）: 依存パッケージと出力
 tests/web/node_modules/
