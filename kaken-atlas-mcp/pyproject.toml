@@ -1,0 +1,32 @@
+[project]
+name = "kaken-atlas-mcp"
+version = "0.1.0"
+description = "MCP server for KAKEN-ATLAS: search and explore 235,000 Japanese research grants by content"
+readme = "README.md"
+authors = [{ name = "RMA Lab" }]
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "huggingface-hub>=2.8.0",
+    "mcp>=2,<3",
+    "numpy>=2.5.5",
+    "pyarrow>=27.0.0",
+]
+
+[project.optional-dependencies]
+# 自由な文章での意味検索（search_by_text）。Ruri v3 310m を手元で動かす（モデル約 1.3 GB、メモリ約 2 GB）
+semantic = ["sentence-transformers>=5.7.0", "torch>=2.11.0", "sentencepiece"]
+
+[project.scripts]
+kaken-atlas-mcp = "kaken_atlas_mcp:main"
+
+[project.urls]
+Homepage = "https://rma-lab.github.io/kaken-atlas/"
+Repository = "https://github.com/rma-lab/kaken-atlas"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["uv_build>=0.11.22,<0.12.0"]
+build-backend = "uv_build"

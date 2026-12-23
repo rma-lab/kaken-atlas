@@ -1,0 +1,125 @@
+"""サーバを実際のプロセスとして起動し、MCP のクライアントからツールを呼ぶ。
+
+  KAKEN_ATLAS_DATA_DIR=<データセットのフォルダ> uv run pytest
+  （指定しなければ Hugging Face から取得する。初回は約 700 MB のダウンロード）
+"""
+import asyncio
+import json
+import os
+import re
+import sys
+
+import pytest
+from mcp import Client, StdioServerParameters
+
+N = 235398
+# 方針: 研究者名・所属機関は返さない。出力の項目名に紛れ込んでいないことを見る
+FORBIDDEN_KEYS = re.compile(r"researcher|member|investigator|institution|affiliation|university|name_kana|氏名|機関|所属", re.I)
+
+
+def call(coro_fn):
+    async def run():
+        params = StdioServerParameters(command=sys.executable, args=["-m", "kaken_atlas_mcp"], env=dict(os.environ))
+        async with Client(params) as c:
+            return await coro_fn(c)
+
+    return asyncio.run(run())
+
+
+def payload(result) -> dict:
+    assert not result.is_error, result
+    if result.structured_content is not None:
+        return result.structured_content
+    return json.loads(result.content[0].text)
+
+
+def keys(o):
+    if isinstance(o, dict):
+        for k, v in o.items():
+            yield k
+            yield from keys(v)
+    elif isinstance(o, list):
+        for v in o:
+            yield from keys(v)
+
+
+@pytest.fixture(scope="module")
+def results():
+    async def go(c):
+        tools = await c.list_tools()
+        out = {"tools": tools.tools, "instructions": c.instructions}
+        out["kw"] = payload(await c.call_tool("search_keywords", {"query": "量子 誤り訂正", "limit": 5}))
+        out["kw_en"] = payload(await c.call_tool("search_keywords", {"query": "Quantum Error Correction", "limit": 3}))
+        out["kw_fy"] = payload(await c.call_tool("search_keywords", {"query": "量子", "fy_from": 2026, "category": "若手", "limit": 50}))
+        out["kw_none"] = payload(await c.call_tool("search_keywords", {"query": "zzzqqqxxx"}))
+        out["sim"] = payload(await c.call_tool("find_similar", {"award_number": "23K28479", "limit": 10}))
+        out["sim_old"] = payload(await c.call_tool("find_similar", {"award_number": "23h03791", "limit": 3, "fy_from": 2026}))
+        out["sim_bad"] = payload(await c.call_tool("find_similar", {"award_number": "99Z99999"}))
+        out["get"] = payload(await c.call_tool("get_project", {"award_number": "KAKENHI-PROJECT-23K28479"}))
+        out["too_many"] = await c.call_tool("search_keywords", {"query": "量子", "limit": 500})
+        if any(t.name == "search_by_text" for t in tools.tools):
+            out["text"] = payload(await c.call_tool("search_by_text", {"text": "むくみを定量的に測って障害のある人の健康管理に役立てる", "limit": 10}))
+        return out
+
+    return call(go)
+
+
+def test_tools_are_read_only(results):
+    names = {t.name for t in results["tools"]}
+    assert {"search_keywords", "find_similar", "get_project"} <= names
+    for t in results["tools"]:
+        assert t.annotations.read_only_hint is True and t.annotations.destructive_hint is False, t.name
+        assert len(t.name) <= 64 and len(t.description) < 4096
+    assert len(results["instructions"]) < 4096  # Claude Code は 4,096 文字で切る
+
+
+def test_keyword_search(results):
+    r = results["kw"]
+    assert r["match"] == "all_terms" and 20 < r["total_matches"] < 500 and len(r["projects"]) == 5
+    assert sum(r["matches_by_start_fy"].values()) == r["total_matches"]
+    p = r["projects"][0]
+    assert "量子" in p["title"] + "".join(p["keywords"])
+    assert p["map_url"] == f"https://rma-lab.github.io/kaken-atlas/map2d/?award={p['award_number']}"
+    assert p["kaken_url"].startswith("https://kaken.nii.ac.jp/")
+    assert results["kw_en"]["total_matches"] > 0  # 大文字・小文字を区別しない
+    assert all(q["start_fy"] == 2026 and "若手" in q["category"] for q in results["kw_fy"]["projects"])
+    assert results["kw_none"]["total_matches"] == 0 and results["kw_none"]["projects"] == []
+
+
+def test_find_similar(results):
+    r = results["sim"]
+    assert r["query_project"]["award_number"] == "23K28479"
+    s = r["similar_projects"]
+    assert len(s) == 10 and all(x["award_number"] != "23K28479" for x in s)
+    sims = [x["cosine_similarity"] for x in s]
+    assert sims == sorted(sims, reverse=True) and 0.7 < sims[-1] <= sims[0] < 1.0
+    assert any("浮腫" in x["title"] or "むくみ" in x["title"] for x in s[:5])
+    old = results["sim_old"]  # 旧課題番号（小文字）でも引ける。絞り込みは近傍側に掛かる
+    assert old["query_project"]["award_number"] == "23K28479"
+    assert all(x["start_fy"] >= 2026 for x in old["similar_projects"])
+    assert "error" in results["sim_bad"]
+
+
+def test_get_project(results):
+    g = results["get"]
+    assert g["award_number"] == "23K28479" and g["old_award_numbers"] == ["23H03791"]
+    assert set(g["map_urls"]) == {"map2d", "map3d", "globe"}
+    assert g["place"]["region"]
+
+
+def test_limits_are_enforced(results):
+    assert results["too_many"].is_error
+
+
+def test_no_names_or_institutions(results):
+    for k in ("kw", "sim", "get"):
+        bad = [x for x in keys(results[k]) if FORBIDDEN_KEYS.search(x)]
+        assert not bad, bad
+
+
+def test_semantic_search(results):
+    if "text" not in results:
+        pytest.skip("sentence-transformers is not installed (extra: semantic)")
+    ps = results["text"]["projects"]
+    assert len(ps) == 10
+    assert any(p["award_number"] == "23K28479" for p in ps)
