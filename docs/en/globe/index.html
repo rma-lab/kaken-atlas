@@ -575,7 +575,7 @@ function initHeader() {
       '<div>Click a legend entry: show or hide that area / Double-click: show only that area</div>' +
       '<div>Type in the search box and press Enter: non-matching projects turn grey (a single match is opened) / ×: clear</div>' +
       '<div>Query syntax: space = AND / OR / -word excludes / "…" for a phrase / /…/ for a regular expression</div>' +
-      '<div>Years (bottom left, start year): click one for that year only / drag across for a range / drag the selection to slide a single year or to stretch and shrink a longer range / ▶ plays year by year (fading trails are a visual effect)</div>'
+      '<div>Years (bottom left, start year): click one for that year only / drag across for a range / drag the selection to slide a single year or to stretch and shrink a longer range from its ends (with three or more years, drag the middle to slide the whole range) / ▶ plays year by year (fading trails are a visual effect)</div>'
     : '<div>Scroll: zoom / Drag: pan</div>' +
       '<div>Double-click: reset view</div>' +
       '<div>Hover a point: summary / Click: details card / Click the card: KAKEN page</div>' +
@@ -583,7 +583,7 @@ function initHeader() {
       '<div>Lasso (toolbar): draw around points to summarize them (returns to pan mode when done) While a search is active, only matching projects are counted.</div>' +
       '<div>Type in the search box and press Enter: non-matching projects turn grey (a single match is opened) / ×: clear</div>' +
       '<div>Query syntax: space = AND / OR / -word excludes / "…" for a phrase / /…/ for a regular expression</div>' +
-      '<div>Years (bottom left, start year): click one for that year only / drag across for a range / drag the selection to slide a single year or to stretch and shrink a longer range / ▶ plays year by year (fading trails are a visual effect)</div>' +
+      '<div>Years (bottom left, start year): click one for that year only / drag across for a range / drag the selection to slide a single year or to stretch and shrink a longer range from its ends (with three or more years, drag the middle to slide the whole range) / ▶ plays year by year (fading trails are a visual effect)</div>' +
       '<div>Esc: clear selection</div>';
 }
 
@@ -1906,7 +1906,7 @@ function initYear() {
   var bars = '', ys = '', i;
   for (i = 0; i < YR_N; i++) {
     bars += '<div style="width:' + YR_CW + 'px;display:flex;justify-content:center;align-items:flex-end"><div class="ka-yr-bar" style="width:' + Math.round(YR_CW * 0.48) + 'px;border-radius:1.5px;transition:height .25s,background .15s"></div></div>';
-    ys += '<div class="ka-yr-y" data-i="' + i + '" role="button" tabindex="0" style="width:' + YR_CW + 'px;height:30px;line-height:30px;text-align:center;font-size:' + (narrow ? 11.5 : 12) + 'px;outline:none;transition:color .15s">' + (M.fy[0] + i) + '</div>';
+    ys += '<div class="ka-yr-y" data-i="' + i + '" role="button" tabindex="0" style="width:' + YR_CW + 'px;height:30px;line-height:30px;text-align:center;font-size:' + (narrow ? 12.5 : 12) + 'px;outline:none;transition:color .15s" aria-label="' + (M.fy[0] + i) + '">' + (narrow ? '\u2019' + String(M.fy[0] + i).slice(2) : M.fy[0] + i) + '</div>';  // 狭幅は「’19」（4 桁だと 1 年度 32px に収まらない。2026-12-25 ユーザ決定）。説明と読み上げは 4 桁
   }
   yrPanel.innerHTML =
     '<button id="ka-yr-play" type="button" style="flex:none;width:34px;height:42px;padding:0 0 0 4px;border:0;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;touch-action:manipulation"></button>' +
@@ -1923,13 +1923,13 @@ function initYear() {
   document.addEventListener('visibilitychange', function () { if (document.hidden && yrPlay !== null) yearPlay(false); });
   function colAt(x) { var r = yrArea.getBoundingClientRect(); return Math.max(0, Math.min(YR_N - 1, Math.floor((x - r.left) / r.width * YR_N))); }
   function one(c) { if (yr0 === c && yr1 === c) setYears(0, YR_N - 1); else setYears(c, c); }  // その年度だけ ⇄ 全期間
-  var dr = null;  // なぞっている間: {id, c0（押した年度）, moved, mv（1 年度だけ選んでいてその年度をつかんだとき true。年度をずらす）, an（複数年の範囲の中をつかんだとき、動かない側の端。つかんだ側の端が伸び縮みする。なければ null）}。2026-12-20 ユーザ決定: 1 年度は移動、複数年は拡大縮小
+  var dr = null;  // なぞっている間: {id, c0（押した年度）, moved, mv（1 年度だけ選んでいてその年度をつかんだとき true。年度をずらす）, an（複数年の範囲の中をつかんだとき、動かない側の端。つかんだ側の端が伸び縮みする。なければ null）, sh（3 年度以上の範囲の、両端でない年度をつかんだとき、つかんだ時点の範囲 [yr0, yr1]。幅を保って平行移動する。なければ null）}。2026-12-20 ユーザ決定: 1 年度は移動、複数年は拡大縮小。2026-12-25 ユーザ決定: 3 年度以上は両端が伸び縮み、中は平行移動
   yrArea.addEventListener('pointerdown', function (e) {
     if (dr || e.button) return;
     yearPlay(false);
     var c0 = colAt(e.clientX);
     var inR = yearOn() && c0 >= yr0 && c0 <= yr1, rc = yrArea.getBoundingClientRect(), f = (e.clientX - rc.left) / rc.width * YR_N;
-    dr = { id: e.pointerId, c0: c0, moved: false, mv: inR && yr0 === yr1, an: inR && yr1 > yr0 ? (f < (yr0 + yr1 + 1) / 2 ? yr1 : yr0) : null };
+    dr = { id: e.pointerId, c0: c0, moved: false, mv: inR && yr0 === yr1, an: inR && yr1 > yr0 ? (f < (yr0 + yr1 + 1) / 2 ? yr1 : yr0) : null, sh: inR && c0 > yr0 && c0 < yr1 ? [yr0, yr1] : null };
     try { yrArea.setPointerCapture(e.pointerId); } catch (_) {}
     e.preventDefault();
   });
@@ -1939,6 +1939,7 @@ function initYear() {
     if (c !== dr.c0) dr.moved = true;
     if (!dr.moved) return;
     if (dr.mv) setYears(c, c, 180);  // 選んだ 1 年度をつかんだ: その年度をずらす
+    else if (dr.sh) { var d = Math.max(-dr.sh[0], Math.min(YR_N - 1 - dr.sh[1], c - dr.c0)); setYears(dr.sh[0] + d, dr.sh[1] + d, 180); }  // 3 年度以上の範囲の中ほどをつかんだ: 幅を保って平行移動（端で止まる）
     else if (dr.an !== null) setYears(Math.min(dr.an, c), Math.max(dr.an, c), 180);  // 複数年の範囲の中をつかんだ: 近い側の端が伸び縮み
     else setYears(Math.min(dr.c0, c), Math.max(dr.c0, c), 180);  // 範囲の外から: 押した年度からなぞった年度まで
   });

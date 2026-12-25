@@ -93,7 +93,7 @@
     "全期間": "All years",
     "年度の範囲外": "outside years",
     "<div>左下の「開始年度」: 年度の範囲で絞り込み</div>": "<div>Start year (bottom left): filter by a range of fiscal years</div>",
-    "<div>左下の年度（開始年度）: 押すとその年度だけ / なぞると範囲 / 選んだ年度をつかんでなぞると、1 年度なら移動・複数年なら伸び縮み / ▶ で順に再生（検索中の残像は演出）</div>": "<div>Years (bottom left, start year): click one for that year only / drag across for a range / drag the selection to slide a single year or to stretch and shrink a longer range / ▶ plays year by year (fading trails are a visual effect)</div>",
+    "<div>左下の年度（開始年度）: 押すとその年度だけ / なぞると範囲 / 選んだ年度をつかんでなぞると、1 年度なら移動・複数年なら端が伸び縮み（3 年度以上は、両端以外をつかむと幅を保って移動） / ▶ で順に再生（検索中の残像は演出）</div>": "<div>Years (bottom left, start year): click one for that year only / drag across for a range / drag the selection to slide a single year or to stretch and shrink a longer range from its ends (with three or more years, drag the middle to slide the whole range) / ▶ plays year by year (fading trails are a visual effect)</div>",
     "検索の該当外": "not in search",
     "（多いため点の強調は省略）": " (too many to highlight)",
     " 件": " matching",

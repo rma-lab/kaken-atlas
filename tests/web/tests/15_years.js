@@ -34,6 +34,13 @@ module.exports = async ({ browser, url, lib }) => {
     await drag(p, r.x + cw * 2.5, r.x + cw * 3.5, r.y + 15); got.push(await yy());   // 左側をつかんで縮める → 2022-2024
     await drag(p, r.x + cw * 5.5, r.x + cw * 3.5, r.y + 15); got.push(await yy());   // 右側を左端まで縮める → 2022 だけ
     out.push({ name: `${label} 複数年の範囲をつかんでなぞると、つかんだ側の端が伸び縮み`, ok: got.join() === '2021-2024,2022-2024,2022-2022', info: got.join(' → ') });
+    const sh = [];                                                                    // 3 年度以上: 両端以外をつかむと幅を保って平行移動（2026-12-25）
+    await drag(p, r.x + cw * 2.5, r.x + cw * 5.5, r.y + 15); sh.push(await yy());    // 範囲の外から 2021–2024 を作る（今は 2022 だけ）
+    await drag(p, r.x + cw * 3.5, r.x + cw * 4.5, r.y + 15); sh.push(await yy());    // 中の 2022 をつかんで 1 年先へ → 2022-2025
+    await drag(p, r.x + cw * 4.5, r.x + cw * (NY - 0.1), r.y + 15); sh.push(await yy());   // 右端まで引いても幅は変わらず端で止まる
+    await drag(p, r.x + cw * (NY - 1.5), r.x + cw * 0.1, r.y + 15); sh.push(await yy());   // 左端まで
+    await drag(p, r.x + cw * 0.5, r.x + cw * 1.5, r.y + 15); sh.push(await yy());    // 端の年度（2019）は従来どおり伸び縮み → 2020-2022
+    out.push({ name: `${label} 3 年度以上の範囲は、中をつかむと幅を保って平行移動・端は伸び縮み`, ok: sh.join() === `2021-2024,2022-2025,${YMAX - 3}-${YMAX},2019-2022,2020-2022`, info: sh.join(' → ') });
     await p.evaluate(() => setYears(2, 3)); await settle(p);
     // ホバー: 画面内を動かして、出た吹き出しがすべて範囲内。範囲外の点の真上でも範囲外は出ない
     const pts = await p.evaluate((v) => { const R = plot.getBoundingClientRect(), o = []; for (let g = 11; g < M.n && o.length < 40; g += 997) { if (!yearOut(g)) continue; const xy = v === 'map2d' ? projected(g) : project3d(g); if (xy && xy[0] > 320 && xy[0] < R.right - 260 && xy[1] > 110 && xy[1] < R.bottom - 130) o.push([xy[0], xy[1]]); } return o; }, view);
@@ -101,6 +108,8 @@ module.exports = async ({ browser, url, lib }) => {
   for (const view of ['map2d', 'globe']) {
     const q = await lib.open(browser, url(`/${view}/`), 'phone');
     await lib.ready(q); await lib.sleep(1000); await lib.hideChrome(q); await shot(q, `phone_${view}_all`);
+    const lab = await q.evaluate(() => { const es = [...document.querySelectorAll('.ka-yr-y')], R = document.getElementById('ka-year').getBoundingClientRect(); return { t: es.map((e) => e.textContent).join(' '), aria: es[0].getAttribute('aria-label'), title: es[0].title.slice(0, 4), fit: es.every((e) => e.scrollWidth <= e.clientWidth), in: R.right <= window.innerWidth }; });
+    out.push({ name: `phone ${view} 年度の文字は「’19」の形で枠に収まる（説明と読み上げは 4 桁）`, ok: /^’19 ’20 /.test(lab.t) && !/20\d\d/.test(lab.t) && lab.aria === '2019' && lab.title === '2019' && lab.fit && lab.in, info: JSON.stringify(lab) });
     const r = await area(q); await q.touchscreen.tap(r.x + r.w / NY * 4.5, r.y + 15); await settle(q); await shot(q, `phone_${view}_one`);
     const y = await year(q);
     const t = await q.evaluate(() => { const b = document.getElementById('ka-year').getBoundingClientRect(); let w = 0, n = 0; for (let x = 60; x < 340; x += 40) for (let yy = 150; yy < 600; yy += 50) { const g = is3d ? pickGid(nearestGid3d(x, yy, 14), [x, yy]) : nearestGid(x, yy); if (g !== null) { n++; if (yearOut(g)) w++; } } return { w, n, all: document.getElementById('ka-yr-all').offsetWidth > 0, inView: b.left >= 0 && b.bottom <= innerHeight && b.right <= innerWidth, sel: getSelection().toString() }; });
