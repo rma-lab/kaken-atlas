@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
 import threading
 import unicodedata
 from importlib import resources
@@ -21,6 +22,9 @@ REVISION = os.environ.get("KAKEN_ATLAS_REVISION", "v2.0")
 SITE = "https://rma-lab.github.io/kaken-atlas"
 MODEL = "cl-nagoya/ruri-v3-310m"
 MAX_QUERY_TOKENS = 512
+# 行列の持ち方。f32 = 723 MB・探索 11 ms、f16 = 362 MB・探索 35 ms（M3 での実測。上位 11 件の重なりは平均 0.9955）
+MATRIX = os.environ.get("KAKEN_ATLAS_MATRIX", "f32")
+KAKEN_URL = "https://kaken.nii.ac.jp/ja/grant/KAKENHI-PROJECT-{}/"
 
 META_COLUMNS = [
     "award_number", "kaken_url", "title", "title_en", "keywords", "category", "parent_award",
@@ -119,6 +123,16 @@ class Store:
         t = pq.read_table(sorted((d / "metadata").glob("*.parquet")), columns=META_COLUMNS).to_pydict()
         self.cols = t
         self.n = len(t["award_number"])
+        # 常駐メモリを減らす（公開版は小さなコンテナで動かす）。キーワードは改行でつないだ 1 本の文字列で持ち、
+        # 値の種類が少ない列は同じ文字列を共有し、KAKEN の URL は課題番号から組み立てられるなら持たない。
+        kws = t.pop("keywords")
+        self.kw_raw = ["\n".join(ks) if ks else "" for ks in kws]
+        self.kw_joined = [f"\n{norm(k)}\n" if k else "" for k in self.kw_raw]  # 前後の改行は完全一致の判定用
+        del kws
+        for c in ("category", "division", "division_name"):
+            t[c] = [sys.intern(x) if x else x for x in t[c]]
+        if all(u == KAKEN_URL.format(a) for a, u in zip(t["award_number"], t["kaken_url"])):
+            t["kaken_url"] = None
         self.index = {a: i for i, a in enumerate(t["award_number"])}
         for i, olds in enumerate(t["old_award_numbers"]):
             for o in olds or []:
@@ -126,13 +140,14 @@ class Store:
         self.start_fy = np.asarray(t["start_fy"], dtype=np.int32)
         self.title_n = [norm(x or "") for x in t["title"]]
         self.title_en_n = [norm(x or "") for x in t["title_en"]]
-        self.kw_n = [[norm(k) for k in (ks or [])] for ks in t["keywords"]]
-        self.kw_joined = ["\n".join(ks) for ks in self.kw_n]
-        self.category_n = [norm(x or "") for x in t["category"]]
+        self.category_n = [sys.intern(norm(x or "")) for x in t["category"]]
         self.places = json.loads(resources.files("kaken_atlas_mcp").joinpath("data/placenames_2d.json").read_text("utf-8"))
         self._X: np.ndarray | None = None
         self._model = None
         self._lock = threading.Lock()
+        import pyarrow as pa
+
+        pa.default_memory_pool().release_unused()
 
     # ---------- 行列とモデル ----------
     @property
@@ -144,12 +159,15 @@ class Store:
         return self._X
 
     def _load_matrix(self) -> np.ndarray:
-        npy = cache_dir() / "embeddings_f32.npy"
+        if MATRIX not in ("f32", "f16"):
+            raise RuntimeError(f"KAKEN_ATLAS_MATRIX must be f32 or f16, not {MATRIX!r}")
+        dtype = np.float32 if MATRIX == "f32" else np.float16
+        npy = cache_dir() / f"embeddings_{MATRIX}.npy"
         if not npy.exists():
             import pyarrow.parquet as pq
 
             d = dataset_dir(["embeddings/*"])
-            out = np.lib.format.open_memmap(npy.with_suffix(".tmp"), mode="w+", dtype=np.float32, shape=(self.n, 768))
+            out = np.lib.format.open_memmap(npy.with_suffix(".tmp"), mode="w+", dtype=dtype, shape=(self.n, 768))
             row = 0
             for f in sorted((d / "embeddings").glob("*.parquet")):
                 t = pq.read_table(f)
@@ -164,6 +182,23 @@ class Store:
             del out
             npy.with_suffix(".tmp").rename(npy)
         return np.load(npy, mmap_mode="r")
+
+    def row(self, i: int) -> np.ndarray:
+        return np.array(self.X[i], dtype=np.float32)
+
+    def scores(self, q: np.ndarray) -> np.ndarray:
+        """全課題との内積。float16 の行列は BLAS に乗らないので、小分けに float32 へ直して掛ける。"""
+        X = self.X
+        if X.dtype == np.float32:
+            return np.asarray(X @ q, dtype=np.float32)
+        step = 4096
+        out = np.empty(self.n, dtype=np.float32)
+        buf = np.empty((step, X.shape[1]), dtype=np.float32)
+        for a in range(0, self.n, step):
+            b = min(a + step, self.n)
+            buf[: b - a] = X[a:b]
+            out[a:b] = buf[: b - a] @ q
+        return out
 
     @staticmethod
     def semantic_available() -> bool:
@@ -219,13 +254,13 @@ class Store:
         return {
             "award_number": a,
             "title": c["title"][i],
-            "keywords": c["keywords"][i] or [],
+            "keywords": self.kw_raw[i].split("\n") if self.kw_raw[i] else [],
             "category": c["category"][i],
             "start_fy": int(c["start_fy"][i]),
             "end_fy": int(c["end_fy"][i]) if c["end_fy"][i] is not None else None,
             "map_neighbourhood": self.neighbourhood(i),
             "map_url": f"{SITE}/map2d/?award={a}",
-            "kaken_url": c["kaken_url"][i],
+            "kaken_url": c["kaken_url"][i] if c["kaken_url"] else KAKEN_URL.format(a),
         }
 
     def detail(self, i: int) -> dict:
@@ -253,7 +288,7 @@ class Store:
         return self.index.get(a)
 
     def nearest(self, q: np.ndarray, limit: int, mask: np.ndarray | None, exclude: int | None = None) -> list[dict]:
-        s = np.asarray(self.X @ q, dtype=np.float32)
+        s = self.scores(q)
         if mask is not None:
             s = np.where(mask, s, -np.inf)
         if exclude is not None:
@@ -271,8 +306,9 @@ class Store:
     def _term_score(self, t: str, i: int) -> int:
         """語が当たった場所による得点（0 は当たらず）。キーワードの完全一致 4、部分一致 2、題名 +2、英題のみ 1。"""
         ti = self.title_n[i]
-        if t in self.kw_joined[i]:
-            return (4 if t in self.kw_n[i] else 2) + (2 if t in ti else 0)
+        kw = self.kw_joined[i]
+        if t in kw:
+            return (4 if f"\n{t}\n" in kw else 2) + (2 if t in ti else 0)
         if t in ti:
             return 2
         return 1 if t in self.title_en_n[i] else 0

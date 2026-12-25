@@ -1,6 +1,6 @@
 # kaken-atlas-mcp
 
-[KAKEN-ATLAS](https://rma-lab.github.io/kaken-atlas/) を AI アシスタントから使うための MCP サーバ（読み取り専用、手元で動く版）。
+[KAKEN-ATLAS](https://rma-lab.github.io/kaken-atlas/) を AI アシスタントから使うための MCP サーバ（読み取り専用）。手元で動かす（stdio）ことも、URL 1 つの公開サーバ（HTTP）として動かすこともできる。
 科研費の採択課題 235,398 件（2019〜2026 年度開始）を、研究内容の近さで探せる。
 
 An MCP server that lets AI assistants search and explore 235,398 Japanese research grants (KAKENHI) by content.
@@ -59,6 +59,49 @@ Claude Desktop は `claude_desktop_config.json` の `mcpServers` に同じコマ
 | `KAKEN_ATLAS_REVISION` | データセットの版（既定 `v2.0`）。同梱の地名は v2.0 用 |
 | `KAKEN_ATLAS_CACHE` | 行列の置き場（既定 `~/.cache`） |
 | `KAKEN_ATLAS_DEVICE` | 意味検索のモデルを動かす装置（既定 `cpu`。Mac なら `mps` も可） |
+| `KAKEN_ATLAS_MATRIX` | 埋め込み行列の持ち方。`f32`（既定、723 MB、探索 11 ms）か `f16`（362 MB、探索 35 ms） |
+
+## HTTP で動かす（公開用の入口）
+
+```bash
+uv run kaken-atlas-mcp --http
+```
+
+`http://127.0.0.1:8000/mcp` で待ち受ける（Streamable HTTP、ステートレス、認証なし、応答は JSON）。`/health` は稼働確認。
+2026-07-28 版の MCP と、それ以前の版（`initialize` から始める手順）の両方に答える。Claude Code から試すなら
+`claude mcp add --transport http kaken-atlas-http http://127.0.0.1:8000/mcp`。
+
+認証を付けない代わりに、入口で次を守る（`src/kaken_atlas_mcp/http.py`）。
+
+| 守り | 既定 | 変えるには |
+|---|---|---|
+| ツール呼び出しの回数（送信元ごと） | 毎分 60 回。超えたら「待って再試行」のツールエラー | `KAKEN_ATLAS_RATE_PER_MINUTE`（0 で無効） |
+| 同時に処理するツール呼び出し | 10。超えたら「混んでいる」のツールエラー | `KAKEN_ATLAS_MAX_CONCURRENT` |
+| 本文の大きさ | 64 KB（超えたら 413） | — |
+| Host の検証 | localhost だけ（それ以外は 421） | `KAKEN_ATLAS_ALLOWED_HOSTS`（カンマ区切り。`*` で検証しない） |
+| Origin の検証 | Origin の無い要求は通す。あれば localhost だけ（それ以外は 403） | `KAKEN_ATLAS_ALLOWED_ORIGINS` |
+| 送信元の見方 | 接続元そのもの | `KAKEN_ATLAS_TRUSTED_PROXIES`（前段のプロキシの数。`X-Forwarded-For` の右からその番目を取る） |
+
+回数と同時実行の状態はプロセスの中だけにあるので、インスタンスは 1 つで動かす前提。claude.ai などからの呼び出しは
+提供元の共有アドレスからまとめて届くため、送信元ごとの上限は緩めにし、同時実行数と合わせて抑える。
+
+**ログ**: ツール呼び出し 1 回につき 1 行を標準エラーに出す。残すのは時刻・ツール名・所要時間・返した件数・入力の文字数・
+切り詰めた送信元（IPv4 は /24、IPv6 は /48）だけで、**問い合わせ文や課題番号は残さない**。
+
+```json
+{"t":"2026-12-25T11:45:30Z","tool":"search_keywords","input_chars":6,"from":"203.0.113.0/24","status":"ok","ms":49,"n":1,"total":36}
+```
+
+### コンテナ
+
+`Dockerfile` は意味検索なしの公開版を作る。データ（v2.0 のメタデータと float16 の行列、計 383 MB）をイメージに焼き込むので、
+起動時に外へ取りに行くものは無い。設定は Cloud Run 向け（送信元は `X-Forwarded-For` の末尾、Host は見ない）。
+
+```bash
+docker build -t kaken-atlas-mcp .
+```
+
+データを焼き込む段は手元で同じ命令のまま確かめたが、**イメージのビルドそのものはまだ試していない**（2026-12-25 時点）。
 
 ## 試験
 
@@ -66,8 +109,9 @@ Claude Desktop は `claude_desktop_config.json` の `mcpServers` に同じコマ
 KAKEN_ATLAS_DATA_DIR=../data/processed/hf/kaken-atlas-embeddings uv run pytest
 ```
 
-サーバを実際のプロセスとして起動し、MCP のクライアントから各ツールを呼ぶ（7 項目。`semantic` を入れていなければ意味検索は飛ばす）。
-出力の項目名に研究者・機関に当たるものが無いことも確かめる。
+サーバを実際のプロセスとして起動し、MCP のクライアントから各ツールを呼ぶ（stdio 8 項目、HTTP 6 項目。`semantic` を
+入れていなければ意味検索は飛ばす）。出力の項目名に研究者・機関に当たるものが無いこと、HTTP では許可外の Origin・Host・
+大きすぎる本文を断ること、回数制限がツールエラーで返ること、ログに問い合わせ文が残らないことも確かめる。
 
 ## 実測（2026-12-23、MacBook Air M3・24 GB）
 
@@ -81,7 +125,11 @@ KAKEN_ATLAS_DATA_DIR=../data/processed/hf/kaken-atlas-embeddings uv run pytest
 | 全数探索（235,398 × 768、行列・ベクトル積） | 11 ms。上位 50 件の取り出し 1 ms |
 | 字句検索（23.5 万件を走査） | 1 語あたり約 30 ms |
 | 起動後の最初の呼び出し（メタデータの読み込み） | 約 1 秒 |
-| 常駐メモリ | モデルなしで約 1.8 GB（うち行列 0.7 GB はメモリマップ）、モデル込みで約 3 GB |
+| 常駐メモリ（2026-12-23） | モデルなしで約 1.8 GB（うち行列 0.7 GB はメモリマップ）、モデル込みで約 3 GB |
+| 同、メタデータの持ち方を見直した後（2026-12-25） | メタデータ読み込み後 1,050 → 826 MB |
+| 公開版の構成（HTTP、モデルなし、float16） | 起動直後 818 MB、負荷をかけた後 1,042 MB。起動から応答まで約 2 秒 |
+| 同、HTTP 越しの応答（中央値） | 字句検索 32〜92 ms（OR 3 語で 92 ms）、近い課題 19 ms、1 件取得 1 ms |
+| float16 の行列の全数探索（小分けに float32 へ直して掛ける） | 35 ms |
 | float16 にした行列での上位 11 件の重なり | 平均 0.9955 |
 
 問い合わせの接頭辞: 500 課題について、題名だけ・キーワードだけを問い合わせにして、その課題自身が何位に来るかを比べた。

@@ -62,12 +62,13 @@ def store() -> Store:
     return Store()
 
 
-def build() -> MCPServer:
+def build(middleware: list | None = None) -> MCPServer:
     mcp = MCPServer(
         "kaken-atlas",
         title="KAKEN-ATLAS",
         instructions=INSTRUCTIONS,
         website_url=f"{SITE}/",
+        middleware=middleware,
     )
 
     @mcp.tool(title="Search projects by keyword", annotations=ToolAnnotations(title="Search projects by keyword", **READ_ONLY))
@@ -115,7 +116,7 @@ def build() -> MCPServer:
         if i is None:
             return {"error": f"Award number {award_number!r} is not in the data (projects starting FY2019-2026 with an "
                     "award-time abstract). Use search_keywords to find a project."}
-        sim = s.nearest(np_row(s, i), limit, s.mask(fy_from, fy_to, category, None), exclude=i)
+        sim = s.nearest(s.row(i), limit, s.mask(fy_from, fy_to, category, None), exclude=i)
         me = s.brief(i)
         return {
             "query_project": me,
@@ -168,8 +169,3 @@ def build() -> MCPServer:
 
     return mcp
 
-
-def np_row(s: Store, i: int):
-    import numpy as np
-
-    return np.array(s.X[i], dtype=np.float32)
