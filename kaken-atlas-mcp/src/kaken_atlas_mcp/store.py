@@ -22,7 +22,8 @@ REVISION = os.environ.get("KAKEN_ATLAS_REVISION", "v2.0")
 SITE = "https://rma-lab.github.io/kaken-atlas"
 MODEL = "cl-nagoya/ruri-v3-310m"
 MAX_QUERY_TOKENS = 512
-# 行列の持ち方。f32 = 723 MB・探索 11 ms、f16 = 362 MB・探索 35 ms（M3 での実測。上位 11 件の重なりは平均 0.9955）
+# 行列の持ち方。f32 = 723 MB・探索 11 ms、f16 = 362 MB・探索 35 ms（M3 での実測。上位 11 件の重なりは平均 0.9955）。
+# f16 が速いのは半精度の変換命令を使える CPU（Apple Silicon など）だけ。x86 のクラウドでは 1 回 1 秒を超えた
 MATRIX = os.environ.get("KAKEN_ATLAS_MATRIX", "f32")
 KAKEN_URL = "https://kaken.nii.ac.jp/ja/grant/KAKENHI-PROJECT-{}/"
 

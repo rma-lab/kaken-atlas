@@ -1,0 +1,8 @@
+# gcloud run deploy --source で送らないもの（.venv は数 GB ある）
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/
+tools/
+.gcloudignore

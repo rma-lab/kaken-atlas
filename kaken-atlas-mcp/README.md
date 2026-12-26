@@ -59,7 +59,7 @@ Claude Desktop は `claude_desktop_config.json` の `mcpServers` に同じコマ
 | `KAKEN_ATLAS_REVISION` | データセットの版（既定 `v2.0`）。同梱の地名は v2.0 用 |
 | `KAKEN_ATLAS_CACHE` | 行列の置き場（既定 `~/.cache`） |
 | `KAKEN_ATLAS_DEVICE` | 意味検索のモデルを動かす装置（既定 `cpu`。Mac なら `mps` も可） |
-| `KAKEN_ATLAS_MATRIX` | 埋め込み行列の持ち方。`f32`（既定、723 MB、探索 11 ms）か `f16`（362 MB、探索 35 ms） |
+| `KAKEN_ATLAS_MATRIX` | 埋め込み行列の持ち方。`f32`（既定、723 MB、探索 11 ms）か `f16`（362 MB、探索 35 ms。x86 では 1 秒を超えるので使わない） |
 
 ## HTTP で動かす（公開用の入口）
 
@@ -94,14 +94,36 @@ uv run kaken-atlas-mcp --http
 
 ### コンテナ
 
-`Dockerfile` は意味検索なしの公開版を作る。データ（v2.0 のメタデータと float16 の行列、計 383 MB）をイメージに焼き込むので、
+`Dockerfile` は意味検索なしの公開版を作る。データ（v2.0 のメタデータと float32 の行列、計 約 760 MB）をイメージに焼き込むので、
 起動時に外へ取りに行くものは無い。設定は Cloud Run 向け（送信元は `X-Forwarded-For` の末尾、Host は見ない）。
 
 ```bash
 docker build -t kaken-atlas-mcp .
 ```
 
-データを焼き込む段は手元で同じ命令のまま確かめたが、**イメージのビルドそのものはまだ試していない**（2026-12-25 時点）。
+Cloud Run へは、このフォルダから次のように出す（Cloud Build がこの `Dockerfile` でビルドする。`.gcloudignore` が
+`.venv` などを送らないようにしている）。回数制限の状態がプロセスの中にあるので、最大インスタンス数は 1。
+
+```bash
+gcloud run deploy kaken-atlas-mcp --source . --project <プロジェクト ID> --region asia-northeast1 \
+  --allow-unauthenticated --cpu 1 --memory 2Gi --min-instances 0 --max-instances 1 --concurrency 10 --timeout 30
+```
+
+### Cloud Run での実測（2026-12-27、東京、1 vCPU・2 GiB、個人のテスト用プロジェクト）
+
+| 項目 | 値 |
+|---|---|
+| 起動（インスタンスの開始から受付開始まで） | 約 17 秒（メタデータ 4〜5 秒、行列の先読み 9〜10 秒 ≈ 80 MB/秒、ほか）。先読みをしなければ約 9 秒 |
+| 止まった状態（15 分ほど使われないと止まる）からの最初の呼び出し | 16.2 秒。その次からは通常の速さ |
+| 1 件取得 | 1〜3 ms（サーバ側の処理時間。以下同じ） |
+| 字句検索 | 1〜2 語で 115〜160 ms、OR 3 語で 400〜520 ms（M3 の 4〜5 倍） |
+| 近い課題（float32 の行列） | 83〜251 ms。起動後の最初の 1 回も 0.15 秒（起動時に先読みするため） |
+| 先読みをしない場合 | 起動後の最初の「近い課題」が 10〜12 秒（そこで初めて行列のファイル全体を読む） |
+| 試して捨てた方法 | 裏のスレッドでの先読み（効かない。Cloud Run は起動中と要求の処理中しか CPU を割り当てない）、行列を丸ごとメモリに読む（メモリが 2 GiB の 99.8% に達した。ファイルの読み込みと写しで二重に数えられる） |
+| 近い課題（float16 の行列） | 約 1,200 ms。x86 では float16 → float32 の変換が遅い。コンテナでは float32 を使う |
+| メモリ | メモリマップの float32 で 2 GiB の 66〜67%（約 1.4 GiB） |
+| 12 件を同時に投げる | 全体 4.3 秒（字句検索は 1 つずつ進む）。エラーなし |
+| 送信元 | `X-Forwarded-For` の末尾が Google の記録した接続元と一致。利用者が付けた値は無視される |
 
 ## 試験
 

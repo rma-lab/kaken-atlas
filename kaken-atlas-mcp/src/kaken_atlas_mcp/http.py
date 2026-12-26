@@ -203,8 +203,16 @@ def serve(host: str, port: int) -> None:
 
     from .server import store
 
+    t0 = time.monotonic()
     s = store()  # 最初の要求を待たせないよう、メタデータと行列を先に開く
-    s.X
+    t1 = time.monotonic()
+    # 行列はメモリマップなので、最初の全数探索でファイル全体を読みに行く（Cloud Run の実測で約 10 秒）。
+    # 受付を始める前に空の探索を 1 回して読み込んでおく。裏のスレッドでは進まない（Cloud Run は要求の処理中と
+    # 起動中しか CPU を割り当てない）。行列を丸ごとメモリに読む方法は、メモリが二重に数えられて 2 GiB を使い切った
+    import numpy as np
+
+    s.scores(np.zeros(s.X.shape[1], dtype=np.float32))
+    print(f"kaken-atlas-mcp: metadata {t1 - t0:.1f} s, matrix {time.monotonic() - t1:.1f} s", file=sys.stderr, flush=True)
     print(f"kaken-atlas-mcp: {s.n} projects, data {REVISION}, http://{host}:{port}/mcp", file=sys.stderr, flush=True)
     # アクセスログは出さない（ツール呼び出しは Guard が 1 行ずつ出す。問い合わせ文は残さない）
     uvicorn.run(create_app(), host=host, port=port, access_log=False, log_level="warning")

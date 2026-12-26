@@ -1,5 +1,5 @@
 # KAKEN-ATLAS の MCP サーバ・公開版（Streamable HTTP、認証なし、意味検索のモデルなし）。
-# データ（公開データセット v2.0 のメタデータと、float16 にした埋め込み行列）はイメージに焼き込む。
+# データ（公開データセット v2.0 のメタデータと埋め込み行列）はイメージに焼き込む。
 # 起動時に外へ取りに行くものは無い。
 #
 #   docker build -t kaken-atlas-mcp .
@@ -16,7 +16,9 @@ COPY src ./src
 RUN uv sync --frozen --no-dev --no-editable
 
 # データ。Hugging Face から取得して行列を作り、メタデータだけを残す（元の parquet 640 MB は捨てる）
-ENV KAKEN_ATLAS_REVISION=v2.0 KAKEN_ATLAS_MATRIX=f16 KAKEN_ATLAS_CACHE=/app/cache
+# 行列は float32 のまま持つ。float16 は x86 では float32 への変換がソフトウェア処理になり、Cloud Run（1 vCPU）で
+# 全数探索が 1 回 1.2 秒かかった（Apple Silicon では 35 ms。2026-12-27 実測）
+ENV KAKEN_ATLAS_REVISION=v2.0 KAKEN_ATLAS_MATRIX=f32 KAKEN_ATLAS_CACHE=/app/cache
 RUN HF_HOME=/tmp/hf .venv/bin/python -c "\
 import shutil; from kaken_atlas_mcp.store import Store, dataset_dir; \
 s = Store(); print(s.n, s.X.shape, s.X.dtype); \
