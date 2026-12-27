@@ -1,10 +1,14 @@
 """KAKEN-ATLAS の MCP サーバ（読み取り専用）。"""
 from __future__ import annotations
 
-from functools import lru_cache
+import base64
+import json
+from functools import lru_cache, partial
+from importlib import resources
 from typing import Annotated
 
 from mcp.server import MCPServer
+from mcp.server.apps import Apps
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
@@ -27,6 +31,9 @@ How to use the tools
   user (e.g. "See these projects on the map"). Each project also has map_url (opens that project on the
   map, with its neighbours around it) and kaken_url (the official KAKEN page with the abstract, members and outputs).
   When you list projects, link the map as well as KAKEN.
+- Clients that support MCP Apps also draw a small map of the result inside the conversation. It only shows where the
+  listed projects sit; still give map_search_url, which opens the full interactive map. map_xy in each project is the
+  position for that small map (0-1000, not meaningful as numbers): do not show it to the user.
 
 Purpose
 - This data is for looking at research by its content alone, without the preconceptions that names and institutions
@@ -57,24 +64,42 @@ Category = Annotated[
 ]
 
 
+MAP_URI = "ui://kaken-atlas/map.html"
+
+
 @lru_cache(maxsize=1)
 def store() -> Store:
     return Store()
 
 
-def build(middleware: list | None = None) -> MCPServer:
-    mcp = MCPServer(
-        "kaken-atlas",
-        title="KAKEN-ATLAS",
-        instructions=INSTRUCTIONS,
-        website_url=f"{SITE}/",
-        middleware=middleware,
-        # 変更通知の待ち受け（subscriptions/listen）は出さない。ツールは変わらないので通知するものが無く、
-        # 出していると claude.ai が検索のたびに待ち受けを開いて、Cloud Run のタイムアウト（30 秒）まで接続を持ち続けた
-        subscriptions=False,
+@lru_cache(maxsize=1)
+def map_view_html() -> str:
+    """会話の中に出す小さな地図（MCP Apps）。下地の画像を埋め込んだ 1 枚の HTML で、外へは何も取りに行かない。"""
+    d = resources.files("kaken_atlas_mcp").joinpath("data")
+    b = json.loads(d.joinpath("map_backdrop.json").read_text("utf-8"))
+    png = base64.b64encode(d.joinpath("map_backdrop.png").read_bytes()).decode("ascii")
+    return (
+        d.joinpath("map_view.html").read_text("utf-8")
+        .replace("__BACKDROP__", f"data:image/png;base64,{png}")
+        .replace("__ASPECT__", f"{b['h'] / b['w']:.5f}")
+        .replace("__TOTAL__", str(b["n"]))
     )
 
-    @mcp.tool(title="Search projects by keyword", annotations=ToolAnnotations(title="Search projects by keyword", **READ_ONLY))
+
+def build(middleware: list | None = None) -> MCPServer:
+    # ツールは MCP Apps の拡張を通して登録する（結果を会話の中の小さな地図に描く画面をひも付ける）。
+    # 対応していないクライアントには、これまでどおり文章の結果だけが届く。拡張は MCPServer を作るときに取り込まれる
+    apps = Apps()
+    apps.add_html_resource(
+        MAP_URI, map_view_html(), name="KAKEN-ATLAS map", title="KAKEN-ATLAS map",
+        description="A small map of the research landscape with the projects of a tool result marked on it.",
+        prefers_border=False,
+    )
+    # 画面の場所は `_meta.ui.resourceUri` に入る（SDK が付ける）。古い書き方の `_meta["ui/resourceUri"]` も並べておく
+    # （公式の TypeScript のヘルパーは両方を書く。前者だけでは claude.ai が画面を取りに来なかった。2026-12-27）
+    tool = partial(apps.tool, resource_uri=MAP_URI, meta={"ui/resourceUri": MAP_URI})
+
+    @tool(title="Search projects by keyword", annotations=ToolAnnotations(title="Search projects by keyword", **READ_ONLY))
     def search_keywords(
         query: Annotated[
             str,
@@ -102,7 +127,7 @@ def build(middleware: list | None = None) -> MCPServer:
         s = store()
         return s.keyword_search(query, limit, offset, s.mask(fy_from, fy_to, category, None), fy_from, fy_to, category)
 
-    @mcp.tool(title="Find similar projects", annotations=ToolAnnotations(title="Find similar projects", **READ_ONLY))
+    @tool(title="Find similar projects", annotations=ToolAnnotations(title="Find similar projects", **READ_ONLY))
     def find_similar(
         award_number: Annotated[str, Field(min_length=5, max_length=40, description="KAKENHI award number, e.g. '23K28479'.")],
         limit: Limit = 10,
@@ -128,7 +153,7 @@ def build(middleware: list | None = None) -> MCPServer:
             "similar_projects": sim,
         }
 
-    @mcp.tool(title="Get a project", annotations=ToolAnnotations(title="Get a project", **READ_ONLY))
+    @tool(title="Get a project", annotations=ToolAnnotations(title="Get a project", **READ_ONLY))
     def get_project(
         award_number: Annotated[str, Field(min_length=5, max_length=40, description="KAKENHI award number, e.g. '23K28479'.")],
     ) -> dict:
@@ -143,9 +168,22 @@ def build(middleware: list | None = None) -> MCPServer:
                     "award-time abstract)."}
         return s.detail(i)
 
+    @tool(visibility=["app"], title="Positions of all matches (for the in-chat map)", annotations=ToolAnnotations(title="Positions of all matches", **READ_ONLY))
+    def map_points(
+        query: Annotated[str, Field(min_length=1, max_length=200, description="Same query as search_keywords.")],
+        fy_from: FyFrom = None,
+        fy_to: FyTo = None,
+        category: Category = None,
+    ) -> dict:
+        """Used by the in-chat map only, not by the model: positions (0-1000) of every project matching a keyword query,
+        thinned out when there are many. Carries no project content. Use search_keywords instead.
+        """
+        s = store()
+        return s.match_points(query, s.mask(fy_from, fy_to, category, None))
+
     if Store.semantic_available():
 
-        @mcp.tool(title="Search projects by meaning", annotations=ToolAnnotations(title="Search projects by meaning", **READ_ONLY))
+        @tool(title="Search projects by meaning", annotations=ToolAnnotations(title="Search projects by meaning", **READ_ONLY))
         def search_by_text(
             text: Annotated[
                 str,
@@ -170,5 +208,15 @@ def build(middleware: list | None = None) -> MCPServer:
             ps = s.nearest(q, limit, s.mask(fy_from, fy_to, category, None))
             return {"map_search_url": s.map_awards_url([p["award_number"] for p in ps]), "map_search_note": MAP_AWARDS_NOTE, "projects": ps}
 
-    return mcp
+    return MCPServer(
+        "kaken-atlas",
+        title="KAKEN-ATLAS",
+        instructions=INSTRUCTIONS,
+        website_url=f"{SITE}/",
+        middleware=middleware,
+        # 変更通知の待ち受け（subscriptions/listen）は出さない。ツールは変わらないので通知するものが無く、
+        # 出していると claude.ai が検索のたびに待ち受けを開いて、Cloud Run のタイムアウト（30 秒）まで接続を持ち続けた
+        subscriptions=False,
+        extensions=[apps],
+    )
 

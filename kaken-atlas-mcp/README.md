@@ -27,6 +27,33 @@ AI が挙げた課題を、自分の目で周辺ごと確かめられる。
 地名（`map_neighbourhood`。一覧では細かい山域の名前だけ、`get_project` では広い山域の名前も添える）は、地図サイトが表示している名前（2D の峰と山域に LLM が付けたもの）と同じ。周辺の課題群の呼び名であって、
 その課題の説明でも公式の区分でもない。
 
+## 会話の中の小さな地図（MCP Apps）
+
+対応しているクライアント（claude.ai と Claude Desktop で確認）では、検索結果が会話の中の小さな地図にも描かれる。
+公式の拡張 MCP Apps（`io.modelcontextprotocol/ui`）を使い、4 つのツールに 1 枚の画面 `ui://kaken-atlas/map.html` を
+ひも付けてある。対応していないクライアントには、これまでどおり文章の結果だけが届く。
+
+- **下地**: 全課題を 256×239 の格子に落とした 1 枚の画像（色＝内容由来の色の平均、不透明度＝件数の平方根、92 KB）。
+  `tools/build_backdrop.py` が作り、画面の HTML に埋め込む。画面は外へ何も取りに行かない（既定の CSP のまま動く）。
+- **点**: 一覧の課題は大きな点（色は下地から拾う）。字句検索では、当たった全件を小さな点で重ねる（3,000 件を超えたら
+  等間隔に間引く）。ホバーで課題名、クリックで題名・年度・キーワード・付近の地名と、地図サイト・KAKEN へのリンク。
+  「結果に寄る／全体を見る」で拡大を切り替える。
+- **位置の渡し方**: 各課題の結果に `map_xy`（下地の範囲を 0〜1000 に直した整数 2 つ）を足した。これはモデルにも見える
+  （課題 1 件あたり十数トークン）。当たった全件の位置は、画面だけが呼ぶツール `map_points`（`visibility: ["app"]`）で
+  取るので、モデルの文脈には入らない。課題の中身は返さない。
+- **画面側の通信**: SDK を読み込まず、`postMessage` の JSON-RPC を直接書いている（`ui/initialize` →
+  `ui/notifications/initialized`、`ui/notifications/tool-input`・`tool-result` を受け、`ui/notifications/size-changed`・
+  `ui/open-link`・`tools/call` を送る）。
+
+claude.ai で試してわかったこと（2026-12-27）:
+
+- **画面の場所は新旧 2 通りで書く**。Python の SDK（`mcp` 2.4.1 の `Apps`）はツールの `_meta.ui.resourceUri` だけを出すが、
+  それだけでは claude.ai が画面を取りに来なかった。古い書き方の `_meta["ui/resourceUri"]` も並べたら表示された
+  （公式の TypeScript のヘルパーは両方を書く）。
+- サインインなしのカスタムコネクタでも表示され、画面からの `tools/call` も通る。枠の幅は PC で約 735 px。
+- ツール一覧は claude.ai 側に控えがあり、サーバを更新したあとはページの再読み込みで新しくなった。
+- 会話を開き直すたびに、画面の HTML（約 144 KB）と位置が取り直される。
+
 ## 使い方
 
 初回はデータ（約 700 MB）を Hugging Face から取得し、`~/.cache/kaken-atlas-mcp/` に行列を作る（実測で約 100 秒）。
@@ -133,9 +160,11 @@ gcloud run deploy kaken-atlas-mcp --source . --project <プロジェクト ID> -
 KAKEN_ATLAS_DATA_DIR=../data/processed/hf/kaken-atlas-embeddings uv run pytest
 ```
 
-サーバを実際のプロセスとして起動し、MCP のクライアントから各ツールを呼ぶ（stdio 8 項目、HTTP 6 項目。`semantic` を
+サーバを実際のプロセスとして起動し、MCP のクライアントから各ツールを呼ぶ（stdio 9 項目、HTTP 6 項目。`semantic` を
 入れていなければ意味検索は飛ばす）。出力の項目名に研究者・機関に当たるものが無いこと、HTTP では許可外の Origin・Host・
 大きすぎる本文を断ること、回数制限がツールエラーで返ること、ログに問い合わせ文が残らないことも確かめる。
+小さな地図は、ツールへのひも付け・画面が外部を参照しないこと・位置の範囲と間引きを見る。画面の見た目と操作は
+自動の試験に入っていない（Claude の代わりにホスト役をするページをヘッドレス Chrome で開いて確かめた）。
 
 ## 実測（2026-12-23、MacBook Air M3・24 GB）
 
@@ -173,4 +202,6 @@ KAKEN_ATLAS_DATA_DIR=../data/processed/hf/kaken-atlas-embeddings uv run pytest
 
 - データセットの版を上げたら `store.py` の既定の版と、同梱の地名を更新する: `uv run python tools/build_placenames.py`
   （リポジトリの `data/processed/placenames_llm_2d_L*.json` を読む）。
+- 2D の座標か色を更新したら、小さな地図の下地も作り直す: `uv run python tools/build_backdrop.py`
+  （`data/map_backdrop.png` と、座標の範囲を書いた `map_backdrop.json`。サーバはこの範囲で `map_xy` を作る）。
 - 使っているライブラリは公式の Python SDK `mcp` 2.x（クラスは `MCPServer`）。`mcp<2` 向けの古い例（`FastMCP`）とは API が違う。

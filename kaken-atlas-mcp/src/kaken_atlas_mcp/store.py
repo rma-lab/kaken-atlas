@@ -31,7 +31,10 @@ META_COLUMNS = [
     "award_number", "kaken_url", "title", "title_en", "keywords", "category", "parent_award",
     "division", "division_name", "shokubun_codes", "start_fy", "end_fy", "old_award_numbers",
     "place_coarse_id", "place_fine_id", "nn1_cosine_distance", "nn15_mean_cosine_distance",
+    "umap2d_x", "umap2d_y",
 ]
+MAP_UNIT = 1000  # 会話の中の小さな地図に渡す位置の刻み（下地の範囲を 0..1000 に直した整数。x は右向き、y は下向き）
+MAP_POINTS_MAX = 3000  # 小さな地図に描く点の上限（超えたら等間隔に間引く）
 
 
 def norm(s: str) -> str:
@@ -143,6 +146,14 @@ class Store:
         self.title_en_n = [norm(x or "") for x in t["title_en"]]
         self.category_n = [sys.intern(norm(x or "")) for x in t["category"]]
         self.places = json.loads(resources.files("kaken_atlas_mcp").joinpath("data/placenames_2d.json").read_text("utf-8"))
+        # 小さな地図での位置。下地の画像（tools/build_backdrop.py）と同じ範囲で 0..MAP_UNIT の整数にする
+        b = json.loads(resources.files("kaken_atlas_mcp").joinpath("data/map_backdrop.json").read_text("utf-8"))
+        x = np.asarray(t.pop("umap2d_x"), dtype=np.float64)
+        y = np.asarray(t.pop("umap2d_y"), dtype=np.float64)
+        self.map_xy = np.stack([
+            np.clip(np.rint((x - b["x0"]) / (b["x1"] - b["x0"]) * MAP_UNIT), 0, MAP_UNIT),
+            np.clip(np.rint((b["y1"] - y) / (b["y1"] - b["y0"]) * MAP_UNIT), 0, MAP_UNIT),
+        ], axis=1).astype(np.int16)
         self._X: np.ndarray | None = None
         self._model = None
         self._lock = threading.Lock()
@@ -260,6 +271,7 @@ class Store:
             "start_fy": int(c["start_fy"][i]),
             "end_fy": int(c["end_fy"][i]) if c["end_fy"][i] is not None else None,
             "map_neighbourhood": self.neighbourhood(i),
+            "map_xy": self.map_xy[i].tolist(),
             "map_url": f"{SITE}/map2d/?award={a}",
             "kaken_url": c["kaken_url"][i] if c["kaken_url"] else KAKEN_URL.format(a),
         }
@@ -332,9 +344,44 @@ class Store:
         self, query: str, limit: int, offset: int, mask: np.ndarray | None,
         fy_from: int | None = None, fy_to: int | None = None, category: str | None = None,
     ) -> dict:
+        full, match = self._matches(query, mask)
+        if full is None:
+            return {"total_matches": 0, "match": "all_terms", "projects": []}
+        page = full[offset : offset + limit]
+        by_fy: dict[int, int] = {}
+        for _, _, i in full:
+            y = int(self.start_fy[i])
+            by_fy[y] = by_fy.get(y, 0) + 1
+        out = {
+            "total_matches": len(full),
+            "match": match,
+            "matches_by_start_fy": dict(sorted(by_fy.items())),
+        }
+        if full and match == "all_terms":
+            out["map_search_url"] = self.map_search_url(query, fy_from, fy_to)
+            note = "Opens the map with the projects matching this query highlighted and the rest greyed out."
+            if category:
+                note += " The category filter is not applied on the map; the user can set it there."
+            out["map_search_note"] = note
+        out["offset"] = offset
+        out["projects"] = [self.brief(i) for _, _, i in page]
+        return out
+
+    def match_points(self, query: str, mask: np.ndarray | None) -> dict:
+        """字句検索に当たった課題すべての、小さな地図での位置（課題の中身は返さない）。多いときは等間隔に間引く。"""
+        full, match = self._matches(query, mask)
+        if not full or match != "all_terms":
+            return {"total": 0, "shown": 0, "xy": []}
+        rows = np.fromiter((i for _, _, i in full), dtype=np.int64, count=len(full))
+        if len(rows) > MAP_POINTS_MAX:
+            rows = rows[np.linspace(0, len(rows) - 1, MAP_POINTS_MAX).astype(np.int64)]
+        return {"total": len(full), "shown": int(len(rows)), "xy": self.map_xy[rows].reshape(-1).tolist()}
+
+    def _matches(self, query: str, mask: np.ndarray | None) -> tuple[list[tuple[int, int, int]] | None, str]:
+        """検索語に当たった課題を並べ替えて返す（満たした節の数, 得点, 行）。除外だけの式は None。"""
         clauses = parse_query(query)
         if not any(not neg for cl in clauses for _, neg in cl):  # 除外だけの式は全件に近くなるので受けない
-            return {"total_matches": 0, "match": "all_terms", "projects": []}
+            return None, "all_terms"
         rows = range(self.n) if mask is None else np.flatnonzero(mask).tolist()
         scored: list[tuple[int, int, int]] = []  # (満たした節の数, 得点, 行)
         for i in rows:
@@ -360,22 +407,4 @@ class Store:
             full = [x for x in scored if x[0] == best_hit]
             match = f"partial ({best_hit} of {len(clauses)} terms; no project satisfies all terms)"
         full.sort(key=lambda x: (-x[1], -int(self.start_fy[x[2]]), x[2]))
-        page = full[offset : offset + limit]
-        by_fy: dict[int, int] = {}
-        for _, _, i in full:
-            y = int(self.start_fy[i])
-            by_fy[y] = by_fy.get(y, 0) + 1
-        out = {
-            "total_matches": len(full),
-            "match": match,
-            "matches_by_start_fy": dict(sorted(by_fy.items())),
-        }
-        if full and match == "all_terms":
-            out["map_search_url"] = self.map_search_url(query, fy_from, fy_to)
-            note = "Opens the map with the projects matching this query highlighted and the rest greyed out."
-            if category:
-                note += " The category filter is not applied on the map; the user can set it there."
-            out["map_search_note"] = note
-        out["offset"] = offset
-        out["projects"] = [self.brief(i) for _, _, i in page]
-        return out
+        return full, match

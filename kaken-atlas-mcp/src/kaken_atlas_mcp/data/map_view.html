@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KAKEN-ATLAS</title>
+<style>
+  :root {
+    --bg: transparent; --fg: #1f2328; --fg2: #5b6470; --line: #d8dde3; --card: #ffffff; --accent: #4f72d6; --dot: #1f2328;
+    --map-alpha: 0.85;
+  }
+  :root[data-theme="dark"] {
+    --fg: #e8eaed; --fg2: #a3abb5; --line: #3a4048; --card: #22262b; --accent: #8fa8f0; --dot: #ffffff; --map-alpha: 0.95;
+  }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); }
+  body { font: 13px/1.5 var(--font-sans, -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Segoe UI", sans-serif); }
+  #root { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; padding: 2px; }
+  #mapbox { position: relative; flex: 0 1 380px; min-width: 240px; max-width: 100%; }  /* 一覧（200px〜）と横に並ぶ幅。claude.ai の枠は約 670px */
+  canvas { display: block; width: 100%; border: 1px solid var(--line); border-radius: 10px; cursor: default; touch-action: manipulation; }
+  #fit { position: absolute; right: 8px; top: 8px; font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 999px;
+         border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
+  #fit:hover { border-color: var(--accent); }
+  #tip { position: absolute; pointer-events: none; display: none; max-width: 260px; padding: 6px 9px; border-radius: 8px;
+         background: var(--card); border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0,0,0,.15); font-size: 12px; z-index: 2; }
+  #tip .m { color: var(--fg2); font-size: 11px; }
+  #side { flex: 1 1 200px; min-width: 0; }
+  #head { font-weight: 600; margin: 2px 0 2px; overflow-wrap: anywhere; }
+  #sub { color: var(--fg2); font-size: 12px; margin-bottom: 8px; }
+  #card { border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; margin-bottom: 8px; background: var(--card); display: none; }
+  #card .t { font-weight: 600; overflow-wrap: anywhere; }
+  #card .m, #card .k { color: var(--fg2); font-size: 12px; margin-top: 3px; overflow-wrap: anywhere; }
+  #card .l { margin-top: 7px; display: flex; gap: 12px; flex-wrap: wrap; }
+  a, .lk { color: var(--accent); text-decoration: none; cursor: pointer; background: none; border: 0; padding: 0; font: inherit; }
+  a:hover, .lk:hover { text-decoration: underline; }
+  ol { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; gap: 7px; align-items: baseline; padding: 2px 4px; border-radius: 6px; cursor: pointer; }
+  li:hover, li.on { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  li .n { flex: 0 0 auto; width: 1.6em; text-align: right; color: var(--fg2); font-size: 11px; font-variant-numeric: tabular-nums; }
+  li .c { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; align-self: center; border: 1px solid var(--dot); }
+  li .x { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #more { color: var(--fg2); font-size: 12px; margin: 4px 4px 0; }
+  #foot { flex: 1 1 100%; color: var(--fg2); font-size: 11px; display: flex; gap: 12px; flex-wrap: wrap; align-items: baseline; }
+  #msg { color: var(--fg2); padding: 10px 4px; }
+</style>
+</head>
+<body>
+<div id="root">
+  <div id="mapbox">
+    <canvas id="cv" aria-label="KAKEN-ATLAS map"></canvas>
+    <button id="fit" type="button"></button>
+    <div id="tip"></div>
+  </div>
+  <div id="side">
+    <div id="head"></div>
+    <div id="sub"></div>
+    <div id="card"></div>
+    <ol id="list"></ol>
+    <div id="more"></div>
+    <div id="msg"></div>
+  </div>
+  <div id="foot"><button class="lk" id="open" type="button"></button><span id="note"></span></div>
+</div>
+<script>
+(function () {
+  'use strict';
+  var BACKDROP = '__BACKDROP__';       // 全課題の下地（RGBA の小さな PNG、data: URI）。色＝内容の色、不透明度＝件数
+  var AR = __ASPECT__;                 // 下地の縦 / 横
+  var TOTAL = __TOTAL__;               // 全課題の件数
+  var UNIT = 1000, LIST_MAX = 12, HIT = 14;
+
+  var T = {
+    ja: { whole: '全体を見る', zoom: '結果に寄る', open: '地図サイトで開く', kaken: 'KAKEN', map: '地図で開く',
+          note: '位置が近いほど研究内容が近い。色も内容から。全 {n} 件',
+          matches: '{n} 件が該当', listed: '点 = 一覧の {n} 件', all: '小さな点 = 該当する全件', sampled: '（{m} 件に間引き）',
+          similar: '{a} に近い課題', one: '課題の位置', bytext: '文章に近い課題', more: 'ほか {n} 件', wait: '結果を待っています…',
+          none: '該当する課題はありません', here: 'この付近: {p}', fy: '{a}–{b} 年度', fy1: '{a} 年度–', origin: '起点' },
+    en: { whole: 'Whole map', zoom: 'Zoom to results', open: 'Open on the map site', kaken: 'KAKEN', map: 'Open on the map',
+          note: 'Closer on the map = closer in research content. Colour is also from content. {n} projects in total',
+          matches: '{n} matches', listed: 'dots = the {n} listed', all: 'small dots = all matches', sampled: ' ({m} shown)',
+          similar: 'Projects close to {a}', one: 'Where the project sits', bytext: 'Projects close to the text', more: '{n} more',
+          wait: 'Waiting for the result…', none: 'No matching project', here: 'Area: {p}', fy: 'FY{a}–{b}', fy1: 'FY{a}–', origin: 'origin' }
+  };
+  var lang = 'ja';
+  function t(k, v) { var s = (T[lang] || T.ja)[k] || k; for (var x in (v || {})) s = s.replace('{' + x + '}', v[x]); return s; }
+  function num(n) { return Number(n).toLocaleString(lang === 'ja' ? 'ja-JP' : 'en-US'); }
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  // ---------- 状態 ----------
+  var cv = $('cv'), g = cv.getContext('2d');
+  var img = new Image(), pix = null, pw = 0, ph = 0;
+  var listed = [];      // 一覧の課題 {x, y, p(課題), origin}
+  var cloud = null;     // 該当する全件の位置 [x, y, x, y, …]
+  var clouds = {};      // 取りに行った位置の控え（同じ検索を 2 度取りに行かない）。値は結果か、取得中の Promise
+  var input = {}, kind = '', result = null;
+  var view = { cx: UNIT / 2, cy: UNIT / 2, z: 1 }, zoomed = false, hover = -1, sel = -1;
+  var caps = {}, ctx = {};
+
+  img.onload = function () {
+    var c = document.createElement('canvas'); pw = c.width = img.naturalWidth; ph = c.height = img.naturalHeight;
+    var cg = c.getContext('2d'); cg.drawImage(img, 0, 0);
+    try { pix = cg.getImageData(0, 0, pw, ph).data; } catch (e) { pix = null; }
+    draw(); renderList();
+  };
+  img.src = BACKDROP;
+
+  function colorAt(x, y) {   // その位置の内容の色（下地から拾う。周りに課題がなければ灰色）
+    if (!pix) return '#888';
+    var best = null;
+    for (var r = 0; r <= 2 && !best; r++) for (var dy = -r; dy <= r && !best; dy++) for (var dx = -r; dx <= r; dx++) {
+      var ix = Math.min(pw - 1, Math.max(0, Math.floor(x / UNIT * pw) + dx)), iy = Math.min(ph - 1, Math.max(0, Math.floor(y / UNIT * ph) + dy));
+      var o = (iy * pw + ix) * 4;
+      if (pix[o + 3] > 0) { best = 'rgb(' + pix[o] + ',' + pix[o + 1] + ',' + pix[o + 2] + ')'; break; }
+    }
+    return best || '#888';
+  }
+
+  // ---------- 描画 ----------
+  function size() {
+    var w = Math.max(200, Math.round($('mapbox').clientWidth)), h = Math.round(w * AR), d = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+    cv.style.height = h + 'px';
+    return { w: w, h: h, d: d };
+  }
+  function sx(x, s) { return ((x - view.cx) * view.z / UNIT + 0.5) * s.w; }
+  function sy(y, s) { return ((y - view.cy) * view.z / UNIT + 0.5) * s.h; }
+  function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+
+  function draw() {
+    var s = size();
+    g.setTransform(s.d, 0, 0, s.d, 0, 0);
+    g.clearRect(0, 0, s.w, s.h);
+    if (img.complete && img.naturalWidth) {
+      g.globalAlpha = parseFloat(css('--map-alpha')) || 0.85;
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      g.drawImage(img, sx(0, s), sy(0, s), s.w * view.z, s.h * view.z);
+      g.globalAlpha = 1;
+    }
+    var dot = css('--dot') || '#000';
+    if (cloud) {
+      g.fillStyle = dot; g.globalAlpha = cloud.length > 1200 ? 0.35 : 0.55;
+      var r = cloud.length > 1200 ? 1.1 : 1.6;
+      for (var i = 0; i < cloud.length; i += 2) { g.beginPath(); g.arc(sx(cloud[i], s), sy(cloud[i + 1], s), r, 0, 6.2832); g.fill(); }
+      g.globalAlpha = 1;
+    }
+    var order = listed.map(function (_, i) { return i; }).sort(function (a, b) { return (a === sel || a === hover) - (b === sel || b === hover); });
+    order.forEach(function (i) {
+      var q = listed[i], x = sx(q.x, s), y = sy(q.y, s), on = i === sel || i === hover, r = q.origin ? 6.5 : (on ? 6 : 4.5);
+      g.beginPath(); g.arc(x, y, r, 0, 6.2832);
+      g.fillStyle = q.color || (q.color = colorAt(q.x, q.y)); g.fill();
+      g.lineWidth = on || q.origin ? 2.2 : 1.2; g.strokeStyle = dot; g.stroke();
+      if (q.origin) { g.beginPath(); g.arc(x, y, r + 3.5, 0, 6.2832); g.lineWidth = 1.2; g.stroke(); }
+    });
+  }
+
+  function bounds() {
+    var xs = [], ys = [];
+    listed.forEach(function (q) { xs.push(q.x); ys.push(q.y); });
+    if (cloud) for (var i = 0; i < cloud.length; i += 2) { xs.push(cloud[i]); ys.push(cloud[i + 1]); }
+    if (!xs.length) return null;
+    xs.sort(function (a, b) { return a - b; }); ys.sort(function (a, b) { return a - b; });
+    // 外れた点に引っ張られないよう、両端 2% を除いた範囲に寄る
+    var a = Math.floor(xs.length * 0.02), b = Math.ceil(xs.length * 0.98) - 1;
+    return { x0: xs[a], x1: xs[b], y0: ys[a], y1: ys[b] };
+  }
+  function setZoom(on) {
+    var b = on && bounds();
+    if (b) {
+      var w = Math.max(b.x1 - b.x0, 40), h = Math.max(b.y1 - b.y0, 40), z = Math.min(8, Math.max(1, 0.72 * UNIT / Math.max(w, h)));
+      var half = UNIT / 2 / z;
+      view = { z: z, cx: Math.min(UNIT - half, Math.max(half, (b.x0 + b.x1) / 2)), cy: Math.min(UNIT - half, Math.max(half, (b.y0 + b.y1) / 2)) };
+      zoomed = z > 1.05;
+    } else { view = { cx: UNIT / 2, cy: UNIT / 2, z: 1 }; zoomed = false; }
+    $('fit').textContent = zoomed ? t('whole') : t('zoom');
+    $('fit').style.display = bounds() ? '' : 'none';
+    draw();
+  }
+  $('fit').onclick = function () { setZoom(!zoomed); };
+
+  // ---------- 点とのやりとり ----------
+  function pick(ev) {
+    var r = cv.getBoundingClientRect(), s = { w: r.width, h: r.height }, mx = ev.clientX - r.left, my = ev.clientY - r.top, best = -1, bd = HIT * HIT;
+    listed.forEach(function (q, i) { var dx = sx(q.x, s) - mx, dy = sy(q.y, s) - my, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = i; } });
+    return { i: best, x: mx, y: my, w: r.width };
+  }
+  function fy(p) { return p.end_fy ? t('fy', { a: p.start_fy, b: p.end_fy }) : t('fy1', { a: p.start_fy }); }
+  function place(p) { var m = p.map_neighbourhood; return m ? (lang === 'ja' ? m.name : (m.name_en || m.name)) : ''; }
+  function showTip(h) {
+    var tip = $('tip');
+    if (h.i < 0) { tip.style.display = 'none'; return; }
+    var p = listed[h.i].p;
+    tip.textContent = ''; tip.appendChild(el('div', null, p.title)); tip.appendChild(el('div', 'm', [p.category, fy(p)].filter(Boolean).join(' · ')));
+    tip.style.display = 'block';
+    var left = h.x + 14; if (left + tip.offsetWidth > h.w) left = Math.max(0, h.x - 14 - tip.offsetWidth);
+    tip.style.left = left + 'px'; tip.style.top = (h.y + 14) + 'px';
+  }
+  cv.addEventListener('mousemove', function (ev) { var h = pick(ev); if (h.i !== hover) { hover = h.i; draw(); mark(); } cv.style.cursor = h.i < 0 ? 'default' : 'pointer'; showTip(h); });
+  cv.addEventListener('mouseleave', function () { hover = -1; $('tip').style.display = 'none'; draw(); mark(); });
+  cv.addEventListener('click', function (ev) { var h = pick(ev); select(h.i); });
+
+  function select(i) { sel = i; renderCard(); mark(); draw(); report(); }
+  function mark() { var li = $('list').children; for (var k = 0; k < li.length; k++) li[k].classList.toggle('on', +li[k].dataset.i === sel || +li[k].dataset.i === hover); }
+
+  function link(text, url) { var b = el('button', 'lk', text); b.type = 'button'; b.onclick = function () { openLink(url); }; return b; }
+  function renderCard() {
+    var c = $('card'); c.textContent = '';
+    if (sel < 0 || !listed[sel]) { c.style.display = 'none'; return; }
+    var p = listed[sel].p;
+    c.appendChild(el('div', 't', p.title));
+    c.appendChild(el('div', 'm', [p.award_number, p.category, fy(p)].filter(Boolean).join(' · ')));
+    if (p.keywords && p.keywords.length) c.appendChild(el('div', 'k', p.keywords.slice(0, 6).join('、')));
+    if (place(p)) c.appendChild(el('div', 'k', t('here', { p: place(p) })));
+    var l = el('div', 'l'); if (p.map_url) l.appendChild(link(t('map'), p.map_url)); if (p.kaken_url) l.appendChild(link(t('kaken'), p.kaken_url)); c.appendChild(l);
+    c.style.display = 'block';
+  }
+  function renderList() {
+    var ol = $('list'); ol.textContent = '';
+    listed.slice(0, LIST_MAX).forEach(function (q, i) {
+      var li = el('li'); li.dataset.i = i;
+      li.appendChild(el('span', 'n', q.origin ? '◎' : String(q.p.rank || i + 1)));
+      var c = el('span', 'c'); c.style.background = q.color || (q.color = colorAt(q.x, q.y)); li.appendChild(c);
+      li.appendChild(el('span', 'x', q.p.title)); li.title = q.p.title;
+      li.onclick = function () { select(i); };
+      li.onmouseenter = function () { hover = i; draw(); mark(); };
+      li.onmouseleave = function () { hover = -1; draw(); mark(); };
+      ol.appendChild(li);
+    });
+    $('more').textContent = listed.length > LIST_MAX ? t('more', { n: listed.length - LIST_MAX }) : '';
+    mark();
+  }
+
+  // ---------- 結果を画面に ----------
+  function add(p, origin) { if (p && p.map_xy && p.map_xy.length === 2) listed.push({ x: p.map_xy[0], y: p.map_xy[1], p: p, origin: !!origin }); }
+  function show(res) {
+    result = res; listed = []; cloud = null; hover = sel = -1;
+    var head = '', sub = [], msg = '', d = null;
+    try { d = res.structuredContent || JSON.parse(((res.content || [])[0] || {}).text || 'null'); } catch (e) { d = null; }
+    if (!d || d.error) { msg = (d && d.error) || t('none'); }
+    else if (d.similar_projects) {
+      kind = 'similar'; add(d.query_project, true); d.similar_projects.forEach(function (p) { add(p); });
+      head = t('similar', { a: d.query_project ? d.query_project.award_number : '' });
+    } else if (d.projects && d.total_matches != null) {
+      kind = 'keywords'; d.projects.forEach(function (p) { add(p); });
+      head = (input.query ? '「' + input.query + '」 ' : '') + t('matches', { n: num(d.total_matches) });
+      if (!d.projects.length) msg = t('none');
+    } else if (d.projects) { kind = 'text'; d.projects.forEach(function (p) { add(p); }); head = t('bytext'); }
+    else if (d.award_number) { kind = 'one'; add(d, true); head = t('one'); sel = 0; }
+    if (listed.length) sub.push(t('listed', { n: listed.length }));
+    $('head').textContent = head; $('sub').textContent = sub.join(' · '); $('msg').textContent = msg;
+    $('open').textContent = d && d.map_search_url ? t('open') : (kind === 'one' && d && d.map_url ? t('open') : '');
+    $('open').onclick = function () { openLink(d.map_search_url || d.map_url); };
+    $('note').textContent = t('note', { n: num(TOTAL) });
+    renderList(); renderCard(); setZoom(false); report();
+    if (kind === 'keywords' && d.total_matches > listed.length && caps.serverTools) loadCloud(d.total_matches);
+  }
+  function loadCloud() {   // 該当する全件の位置を、画面用のツールで取りに行く（モデルには渡らない）
+    var a = { query: input.query };
+    ['fy_from', 'fy_to', 'category'].forEach(function (k) { if (input[k] != null) a[k] = input[k]; });
+    if (!a.query) return;
+    var key = JSON.stringify(a), shown = result;
+    if (!clouds[key]) {
+      clouds[key] = request('tools/call', { name: 'map_points', arguments: a }).then(function (r) {
+        return (clouds[key] = r.structuredContent || JSON.parse(((r.content || [])[0] || {}).text || 'null'));
+      });
+      clouds[key].catch(function () { delete clouds[key]; });
+    }
+    Promise.resolve(clouds[key]).then(function (d) {
+      if (shown !== result || !d || !d.xy || !d.xy.length) return;   // 待つ間に別の結果に変わっていたら描かない
+      cloud = d.xy;
+      $('sub').textContent = [t('listed', { n: listed.length }), t('all') + (d.shown < d.total ? t('sampled', { m: num(d.shown) }) : '')].join(' · ');
+      setZoom(zoomed);
+    }).catch(function () {});
+  }
+
+  // ---------- ホストとの通信（MCP Apps、JSON-RPC over postMessage） ----------
+  var host = window.parent, nextId = 1, pending = {};
+  function post(m) { if (host && host !== window) host.postMessage(m, '*'); }
+  function request(method, params) {
+    var id = nextId++;
+    return new Promise(function (res, rej) { pending[id] = { res: res, rej: rej }; post({ jsonrpc: '2.0', id: id, method: method, params: params || {} }); });
+  }
+  function notify(method, params) { post({ jsonrpc: '2.0', method: method, params: params || {} }); }
+  function report() {
+    var r = document.documentElement.getBoundingClientRect(), h = Math.ceil($('root').getBoundingClientRect().height) + 4;
+    if (h > 4) notify('ui/notifications/size-changed', { width: Math.ceil(r.width), height: h });
+  }
+  function openLink(url) {
+    if (!url) return;
+    if (host === window || !caps.openLinks) { window.open(url, '_blank', 'noopener'); return; }
+    request('ui/open-link', { url: url }).catch(function () {});
+  }
+  function applyCtx() {
+    if (ctx.theme) document.documentElement.dataset.theme = ctx.theme;
+    var v = (ctx.styles || {}).variables || {}, root = document.documentElement.style;
+    for (var k in v) if (v[k]) root.setProperty(k, v[k]);
+    var map = { '--fg': '--color-text-primary', '--fg2': '--color-text-secondary', '--line': '--color-border-primary', '--card': '--color-background-primary' };
+    for (var m in map) if (v[map[m]]) root.setProperty(m, v[map[m]]);
+    var l = String(ctx.locale || navigator.language || 'ja').toLowerCase(); lang = l.indexOf('ja') === 0 ? 'ja' : 'en';
+    document.documentElement.lang = lang;
+    if (result) { var s = sel, z = zoomed; show(result); if (s >= 0) select(s); setZoom(z); } else { $('fit').textContent = t('zoom'); draw(); }
+  }
+  window.addEventListener('message', function (ev) {
+    if (ev.source !== host) return;
+    var m = ev.data; if (!m || m.jsonrpc !== '2.0') return;
+    if (m.id !== undefined && !m.method) { var p = pending[m.id]; if (!p) return; delete pending[m.id]; m.error ? p.rej(new Error(m.error.message)) : p.res(m.result); return; }
+    if (m.id !== undefined) {
+      if (m.method === 'ping' || m.method === 'ui/resource-teardown') post({ jsonrpc: '2.0', id: m.id, result: {} });
+      else post({ jsonrpc: '2.0', id: m.id, error: { code: -32601, message: 'Method not found' } });
+      return;
+    }
+    if (m.method === 'ui/notifications/tool-input') input = (m.params && m.params.arguments) || {};
+    else if (m.method === 'ui/notifications/tool-result') show(m.params || {});
+    else if (m.method === 'ui/notifications/tool-cancelled') $('msg').textContent = t('none');
+    else if (m.method === 'ui/notifications/host-context-changed') { for (var k in m.params) ctx[k] = m.params[k]; applyCtx(); }
+  });
+
+  $('fit').style.display = 'none'; $('msg').textContent = t('wait');
+  if (window.ResizeObserver) new ResizeObserver(function () { draw(); report(); }).observe($('root'));
+  window.addEventListener('resize', function () { draw(); report(); });
+  if (host !== window) {
+    request('ui/initialize', { appInfo: { name: 'kaken-atlas-map', version: '0.1.0' }, appCapabilities: { availableDisplayModes: ['inline'] }, protocolVersion: '2026-01-26' })
+      .then(function (r) {
+        ctx = r.hostContext || {}; caps = r.hostCapabilities || {};
+        var ti = ctx.toolInfo && ctx.toolInfo.tool; if (ti && ti.name) kind = ti.name;
+        applyCtx(); notify('ui/notifications/initialized'); report();
+      }).catch(function () {});
+  }
+  draw();
+})();
+</script>
+</body>
+</html>

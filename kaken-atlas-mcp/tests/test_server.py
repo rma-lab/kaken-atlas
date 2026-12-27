@@ -62,6 +62,9 @@ def results():
         out["sim_bad"] = payload(await c.call_tool("find_similar", {"award_number": "99Z99999"}))
         out["get"] = payload(await c.call_tool("get_project", {"award_number": "KAKENHI-PROJECT-23K28479"}))
         out["too_many"] = await c.call_tool("search_keywords", {"query": "量子", "limit": 500})
+        out["points"] = payload(await c.call_tool("map_points", {"query": "量子誤り訂正"}))
+        out["points_many"] = payload(await c.call_tool("map_points", {"query": "機械学習"}))
+        out["view"] = (await c.read_resource("ui://kaken-atlas/map.html")).contents[0]
         if any(t.name == "search_by_text" for t in tools.tools):
             out["text"] = payload(await c.call_tool("search_by_text", {"text": "むくみを定量的に測って障害のある人の健康管理に役立てる", "limit": 10}))
         return out
@@ -132,6 +135,30 @@ def test_get_project(results):
     assert g["award_number"] == "23K28479" and g["old_award_numbers"] == ["23H03791"]
     assert set(g["map_urls"]) == {"map2d", "map3d", "globe"}
     assert g["map_neighbourhood"]["name"] and g["map_neighbourhood"]["wider_region"]
+
+
+def test_in_chat_map(results):
+    """会話の中の小さな地図（MCP Apps）: ツールに画面がひも付き、画面は外へ何も取りに行かず、位置が渡る。"""
+    tools = {t.name: t for t in results["tools"]}
+    for name in ("search_keywords", "find_similar", "get_project"):
+        assert tools[name].meta["ui"]["resourceUri"] == "ui://kaken-atlas/map.html"
+    assert tools["map_points"].meta["ui"]["visibility"] == ["app"]  # 画面だけが呼ぶ。モデルには見せない
+    view = results["view"]
+    assert view.mime_type == "text/html;profile=mcp-app"
+    html = view.text
+    assert "__BACKDROP__" not in html and "__ASPECT__" not in html and "data:image/png;base64," in html
+    assert len(html) < 200_000
+    # 既定の CSP では外への通信も外部の画像・スクリプトも使えない。画面が頼っていないことを見る
+    assert not re.search(r"""(src|href)=["']https?://""", html) and "fetch(" not in html and "XMLHttpRequest" not in html
+    for p in results["kw"]["projects"] + results["sim"]["similar_projects"] + [results["sim"]["query_project"], results["get"]]:
+        x, y = p["map_xy"]
+        assert 0 <= x <= 1000 and 0 <= y <= 1000
+    pts = results["points"]
+    assert pts["total"] == results["kw_one"]["total_matches"] == pts["shown"] and len(pts["xy"]) == 2 * pts["shown"]
+    listed = {tuple(p["map_xy"]) for p in results["kw_one"]["projects"]}
+    assert listed <= set(zip(pts["xy"][0::2], pts["xy"][1::2]))
+    many = results["points_many"]
+    assert many["total"] > many["shown"] == 3000 and len(many["xy"]) == 6000  # 多いときは間引く
 
 
 def test_limits_are_enforced(results):
