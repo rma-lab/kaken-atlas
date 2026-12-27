@@ -69,6 +69,9 @@ def build(middleware: list | None = None) -> MCPServer:
         instructions=INSTRUCTIONS,
         website_url=f"{SITE}/",
         middleware=middleware,
+        # 変更通知の待ち受け（subscriptions/listen）は出さない。ツールは変わらないので通知するものが無く、
+        # 出していると claude.ai が検索のたびに待ち受けを開いて、Cloud Run のタイムアウト（30 秒）まで接続を持ち続けた
+        subscriptions=False,
     )
 
     @mcp.tool(title="Search projects by keyword", annotations=ToolAnnotations(title="Search projects by keyword", **READ_ONLY))

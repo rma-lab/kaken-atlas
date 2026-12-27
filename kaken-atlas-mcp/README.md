@@ -124,6 +124,8 @@ gcloud run deploy kaken-atlas-mcp --source . --project <プロジェクト ID> -
 | メモリ | メモリマップの float32 で 2 GiB の 66〜67%（約 1.4 GiB） |
 | 12 件を同時に投げる | 全体 4.3 秒（字句検索は 1 つずつ進む）。エラーなし |
 | 送信元 | `X-Forwarded-For` の末尾が Google の記録した接続元と一致。利用者が付けた値は無視される |
+| claude.ai のカスタムコネクタ（サインインなし） | つながる。字句検索 1 回が 292〜377 ms。送信元は Anthropic 側のアドレス（`160.79.106.0/24`）にまとまるので、回数制限は claude.ai の全利用者の合計にかかる |
+| 変更通知の待ち受け（`subscriptions/listen`） | SDK の既定では「変更通知あり」と名乗り、claude.ai が検索のたびに待ち受けを 3 回開いて、それぞれタイムアウト（30 秒）まで接続を持ち続けた（1 回の検索で課金対象が約 90 秒）。`MCPServer(subscriptions=False)` にしてからは出ない |
 
 ## 試験
 
