@@ -225,7 +225,7 @@
     c.style.display = 'block';
   }
   function renderList() {
-    var ol = $('list'); ol.textContent = '';
+    var ol = $('list'); ol.textContent = ''; ol.style.display = listed.length > 1 ? '' : 'none';
     listed.forEach(function (q, i) {
       var li = el('li'); li.dataset.i = i;
       li.appendChild(el('span', 'n', q.origin ? '◎' : String(q.p.rank || i + 1)));
@@ -256,6 +256,7 @@
       if (!d.projects.length) msg = t('none');
     } else if (d.projects) { kind = 'text'; d.projects.forEach(function (p) { add(p); }); head = t('bytext'); }
     else if (d.award_number) { kind = 'one'; add(d, true); head = t('one'); sel = 0; }
+    if (listed.length === 1) sel = 0;   // 1 件ならカードを開いておく（一覧は出さない）
     if (listed.length) sub.push(t('listed', { n: listed.length }));
     $('head').textContent = head; $('sub').textContent = sub.join(' · '); $('msg').textContent = msg;
     $('open').textContent = d && d.map_search_url ? t('open') : (kind === 'one' && d && d.map_url ? t('open') : '');
