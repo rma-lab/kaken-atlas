@@ -32,13 +32,13 @@
   #card .l { margin-top: 7px; display: flex; gap: 12px; flex-wrap: wrap; }
   a, .lk { color: var(--accent); text-decoration: none; cursor: pointer; background: none; border: 0; padding: 0; font: inherit; }
   a:hover, .lk:hover { text-decoration: underline; }
-  ol { list-style: none; margin: 0; padding: 0; }
+  /* 一覧は全件を載せ、枠の中で送る。高さは fitList() が地図に合わせる（画面の高さは件数でもカードでも変わらない） */
+  ol { list-style: none; margin: 0; padding: 0; max-height: 290px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
   li { display: flex; gap: 7px; align-items: baseline; padding: 2px 4px; border-radius: 6px; cursor: pointer; }
   li:hover, li.on { background: color-mix(in srgb, var(--accent) 14%, transparent); }
   li .n { flex: 0 0 auto; width: 1.6em; text-align: right; color: var(--fg2); font-size: 11px; font-variant-numeric: tabular-nums; }
   li .c { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; align-self: center; border: 1px solid var(--dot); }
   li .x { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #more { color: var(--fg2); font-size: 12px; margin: 4px 4px 0; }
   #foot { flex: 1 1 100%; color: var(--fg2); font-size: 11px; display: flex; gap: 12px; flex-wrap: wrap; align-items: baseline; }
   #msg { color: var(--fg2); padding: 10px 4px; }
 </style>
@@ -55,7 +55,6 @@
     <div id="sub"></div>
     <div id="card"></div>
     <ol id="list"></ol>
-    <div id="more"></div>
     <div id="msg"></div>
   </div>
   <div id="foot"><button class="lk" id="open" type="button"></button><span id="note"></span></div>
@@ -66,18 +65,18 @@
   var BACKDROP = '__BACKDROP__';       // 全課題の下地（RGBA の小さな PNG、data: URI）。色＝内容の色、不透明度＝件数
   var AR = __ASPECT__;                 // 下地の縦 / 横
   var TOTAL = __TOTAL__;               // 全課題の件数
-  var UNIT = 1000, LIST_MAX = 12, HIT = 14;
+  var UNIT = 1000, HIT = 14;
 
   var T = {
     ja: { whole: '全体を見る', zoom: '結果に寄る', open: '地図サイトで開く', kaken: 'KAKEN', map: '地図で開く',
           note: '位置が近いほど研究内容が近い。色も内容から。全 {n} 件',
           matches: '{n} 件が該当', listed: '点 = 一覧の {n} 件', all: '小さな点 = 該当する全件', sampled: '（{m} 件に間引き）',
-          similar: '{a} に近い課題', one: '課題の位置', bytext: '文章に近い課題', more: 'ほか {n} 件', wait: '結果を待っています…',
+          similar: '{a} に近い課題', one: '課題の位置', bytext: '文章に近い課題', wait: '結果を待っています…',
           none: '該当する課題はありません', here: 'この付近: {p}', fy: '{a}–{b} 年度', fy1: '{a} 年度–', origin: '起点' },
     en: { whole: 'Whole map', zoom: 'Zoom to results', open: 'Open on the map site', kaken: 'KAKEN', map: 'Open on the map',
           note: 'Closer on the map = closer in research content. Colour is also from content. {n} projects in total',
           matches: '{n} matches', listed: 'dots = the {n} listed', all: 'small dots = all matches', sampled: ' ({m} shown)',
-          similar: 'Projects close to {a}', one: 'Where the project sits', bytext: 'Projects close to the text', more: '{n} more',
+          similar: 'Projects close to {a}', one: 'Where the project sits', bytext: 'Projects close to the text',
           wait: 'Waiting for the result…', none: 'No matching project', here: 'Area: {p}', fy: 'FY{a}–{b}', fy1: 'FY{a}–', origin: 'origin' }
   };
   var lang = 'ja';
@@ -198,7 +197,19 @@
   cv.addEventListener('mouseleave', function () { hover = -1; $('tip').style.display = 'none'; draw(); mark(); });
   cv.addEventListener('click', function (ev) { var h = pick(ev); select(h.i); });
 
-  function select(i) { sel = i; renderCard(); mark(); draw(); report(); }
+  function select(i) { sel = i; renderCard(); mark(); fitList(); reveal(i); draw(); report(); }
+  // 横に並んでいるときは一覧の下端を地図の下端に合わせる。縦に積まれているときは 12 行ぶん
+  function fitList() {
+    var ol = $('list'), m = $('mapbox').getBoundingClientRect(), o = ol.getBoundingClientRect();
+    var beside = $('side').getBoundingClientRect().top < m.bottom - 1;
+    ol.style.maxHeight = (beside ? Math.max(96, Math.floor(m.bottom - o.top)) : 290) + 'px';
+  }
+  // 選んだ行を一覧の中に出す（scrollIntoView は会話ごと動かすので使わない）
+  function reveal(i) {
+    var ol = $('list'), li = ol.children[i]; if (!li) return;
+    var top = li.offsetTop - ol.offsetTop, bottom = top + li.offsetHeight;
+    if (top < ol.scrollTop) ol.scrollTop = top; else if (bottom > ol.scrollTop + ol.clientHeight) ol.scrollTop = bottom - ol.clientHeight;
+  }
   function mark() { var li = $('list').children; for (var k = 0; k < li.length; k++) li[k].classList.toggle('on', +li[k].dataset.i === sel || +li[k].dataset.i === hover); }
 
   function link(text, url) { var b = el('button', 'lk', text); b.type = 'button'; b.onclick = function () { openLink(url); }; return b; }
@@ -215,7 +226,7 @@
   }
   function renderList() {
     var ol = $('list'); ol.textContent = '';
-    listed.slice(0, LIST_MAX).forEach(function (q, i) {
+    listed.forEach(function (q, i) {
       var li = el('li'); li.dataset.i = i;
       li.appendChild(el('span', 'n', q.origin ? '◎' : String(q.p.rank || i + 1)));
       var c = el('span', 'c'); c.style.background = q.color || (q.color = colorAt(q.x, q.y)); li.appendChild(c);
@@ -225,8 +236,8 @@
       li.onmouseleave = function () { hover = -1; draw(); mark(); };
       ol.appendChild(li);
     });
-    $('more').textContent = listed.length > LIST_MAX ? t('more', { n: listed.length - LIST_MAX }) : '';
-    mark();
+    ol.scrollTop = 0;
+    mark(); fitList();
   }
 
   // ---------- 結果を画面に ----------
@@ -315,8 +326,8 @@
   });
 
   $('fit').style.display = 'none'; $('msg').textContent = t('wait');
-  if (window.ResizeObserver) new ResizeObserver(function () { draw(); report(); }).observe($('root'));
-  window.addEventListener('resize', function () { draw(); report(); });
+  if (window.ResizeObserver) new ResizeObserver(function () { fitList(); draw(); report(); }).observe($('root'));
+  window.addEventListener('resize', function () { fitList(); draw(); report(); });
   if (host !== window) {
     request('ui/initialize', { appInfo: { name: 'kaken-atlas-map', version: '0.1.0' }, appCapabilities: { availableDisplayModes: ['inline'] }, protocolVersion: '2026-01-26' })
       .then(function (r) {
