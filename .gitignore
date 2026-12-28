@@ -42,6 +42,9 @@ reports/
 # 調査メモ（deep research の作業ノート。報告書は reports/ に置く）
 research_notes/
 
+# データマネジメントプラン（提出不要の手元の文書）
+dmp/
+
 # ウェブ地図の回帰試験（tests/web）: 依存パッケージと出力
 tests/web/node_modules/
 tests/web/out/
